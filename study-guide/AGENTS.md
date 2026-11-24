@@ -21,7 +21,10 @@ Wayfinder maps live at `.scratch/<effort>/map.md` with child tickets in
 ## The build tool
 
 `build.py` is the product, not a helper. A guide is a YAML content file plus
-`--theme/--mode`; the tool renders it and checks the PDF. Themes are Paper, PaperX, Obsidian and pdfcn. Mode is full (concise textbook-style topic answers) or quick (a
+`--theme/--mode`; the tool renders it and checks the PDF. `--figures` is the
+figure pass: it renders every SVG at print size in the same engine, reports
+label overlap, clipped text, unreadable type and lines crossing labels, and
+writes a contact sheet PNG for the eye check. Themes are Paper, PaperX, Obsidian and pdfcn. Mode is full (concise textbook-style topic answers) or quick (a
 selective revision crux). No guide types or separate depth setting remain. Anything
 a guide needs belongs in `build.py` or `picker/base.css`, and anything a content author needs
 to know belongs in `CONTENT-FORMAT.md`. Do not reintroduce per-guide generator

@@ -176,6 +176,38 @@ appropriate and never invent empirical data. A photo or other intrinsically
 visual evidence can keep its source image when redrawing would change its meaning;
 record that exception internally.
 
+### Draw figures so labels cannot collide
+
+Place labels before drawing shapes. Give every label a reserved zone: axis titles
+in the margins, tick labels outside the axis, keys and legends in their own band,
+callouts in a clear column. Never put text over another label, and keep about 1%
+of the figure width clear between text and any line, arrow or shape. End a leader
+line or curve 6-10 units before its label. If a label must sit on a line, give it
+a white halo with `paint-order="stroke" stroke="#fff" stroke-width="3"`.
+
+Prefer a second `tspan` line over shrinking type. In a 720-unit-wide figure that
+prints at 180mm, 10px is about 7.1pt: keep every label at 10px or more and body
+labels at 12px or more. Keep text at least 6 units inside the viewBox edge, and
+give the root `width`, `height` and `viewBox` with matching aspect ratios. Keep
+labels as `<text>`, not outlined paths, so the checker can measure them.
+
+Check every figure before assembly and again on the final guide:
+
+```bash
+python build.py assets/ --figures      # or: python build.py guide.yaml --figures
+```
+
+The command renders each SVG at the width it will actually print at - the
+declared `fig.width`, capped by the 94mm default height or `fig.max_height` -
+through the guide's own PDF engine. It reports labels that overlap, text clipped
+by the viewBox, type below the readable size and lines crossing labels, then
+writes a contact-sheet PNG of every figure (`!n` marks n errors). Fix everything
+it reports, run it again, then view the
+sheet once and fix what only an eye can judge: balance, stray whitespace, an
+arrow aimed at the wrong thing, a disconnected box. Zoom into a single figure
+only when the sheet flags it. The same numeric check runs on every normal build,
+so a redraw cannot skip it.
+
 ## Chapter assembly
 
 For multi-chapter PaperX, chapter workers write separate files with `sections: [...]`.

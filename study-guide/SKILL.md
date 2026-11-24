@@ -133,6 +133,32 @@ unrecoverable figures rather than claiming coverage. Figure-generation code is
 allowed; per-guide PDF generator scripts are not. Use the shared `fig`, `table`,
 `math` and other semantic blocks instead of exchanging arbitrary chapter HTML.
 
+### Labels that cannot overlap
+
+Prevent collisions by reserving space, not by shrinking text after the fact. Put
+axis titles in the margins, tick labels outside the axis, legends and keys in
+their own band, and callouts in a clear column; keep graphics inside the plot
+area and keep about 1% of the width clear between text and any stroke. End a
+leader line or curve 6-10 units before its label, or give the label a white halo
+(`paint-order="stroke" stroke="#fff" stroke-width="3"`). Keep labels at 10px or
+more in a 720-unit figure that prints at 180mm (12px for body labels), and keep
+text at least 6 units inside the viewBox edge. Full rules:
+[CONTENT-FORMAT.md](CONTENT-FORMAT.md#draw-figures-so-labels-cannot-collide).
+
+One command checks this: `python build.py guide.yaml --figures` (or a chapter
+file, or an asset directory) renders every SVG at print size in the guide's own
+PDF engine and reports label overlap, clipped text, unreadable type and lines
+crossing labels. It also writes one contact-sheet PNG with all figures
+(`!n` marks n errors). Fix the reported problems, rerun until clean, view the
+sheet once for what geometry cannot judge, and zoom into an individual figure
+only when the sheet flags it. The numeric check also runs on every normal build.
+Never deliver a figure that has not passed both the numeric check and one sheet
+pass. Keep the loop fast: one render and one image check all figures, so do not
+re-check figures one at a time or draft each figure before knowing its labels fit.
+When one agent drew every figure, it may give the final sheet to a fresh verifier
+subagent for an independent eye pass; the verifier reports defects, it does not
+redraw.
+
 ## Delegate chapter work
 
 Use subagents for multiple requested guides, and for a multi-chapter PaperX guide
@@ -143,13 +169,17 @@ even when the output is one PDF. A single chapter does not need artificial split
 2. Assign one substantial chapter or two short related chapters per worker. Give
    each worker exclusive ownership of its chapter YAML, assets and coverage record.
    Tell workers they share the workspace and must not overwrite other chapters or
-   edit global renderer/styles. Workers return content, figures, unresolved issues
+   edit global renderer/styles. Each worker runs `python build.py <chapter>
+   --figures`, fixes every reported label problem and views its own contact sheet
+   before returning. Workers return content, figures, unresolved issues
    and relevant numerical/code validation; they do not make final contents or PDFs.
 3. Run workers in waves within available slots. Avoid nested guide/chapter fan-out.
    The main agent checks accuracy, selection/coverage and figure fidelity, resolves
    overlaps and cross-references, then compiles one canonical YAML file per guide.
 4. Render and inspect the complete PDF, so contents, pagination and numbering are
-   global. Do not concatenate independently styled chapter PDFs.
+   global. Run `python build.py guide.yaml --figures` once on the canonical guide
+   and view the combined sheet; this is the only cross-chapter figure pass. Do not
+   concatenate independently styled chapter PDFs.
 
 If delegation is unavailable, disclose the limitation and agree on a serial
 fallback; never claim subagents ran when they did not.
@@ -200,7 +230,9 @@ pages, including chapter transitions, equations, tables, code and figures.
 - Full covers the requested essentials concisely; quick states an honest selection
   and carries no false completeness or exam-likelihood claims.
 - Figures follow the selected theme's policy, preserve their technical meaning,
-  and have readable labels. No clipping, overflow, raw markup or missing assets.
+  and have readable labels. The figure check reports no errors or warnings, the
+  contact sheet was viewed, and there is no clipping, overflow, raw markup or
+  missing asset.
 - Topic headings stay with their content; long blocks flow without large avoidable
   gaps. Naturally short contents and final pages are acceptable.
 - Each logical table has one header per page. Keep all rows in one `table` block

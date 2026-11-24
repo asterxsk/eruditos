@@ -147,7 +147,8 @@ class PaperXContractTests(unittest.TestCase):
         source = self.base / "guide.yaml"
         self.write(source, content)
         result = subprocess.run([sys.executable, str(SKILL / "build.py"), str(source)],
-                                capture_output=True, text=True, encoding="utf-8")
+                                capture_output=True, text=True, encoding="utf-8",
+                                errors="replace")
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertIn("checks passed", result.stdout)
         with pymupdf.open(source.with_suffix(".pdf")) as doc:

@@ -583,10 +583,38 @@ def main(argv=None) -> int:
     parser.add_argument("--keep", action="store_true", help="keep the build directory")
     parser.add_argument("--html", action="store_true", help="write doc.html and keep the build dir")
     parser.add_argument("--no-check", action="store_true",
-                        help="skip the delivery checks (they run by default)")
+                        help="skip the delivery and figure checks (they run by default)")
+    parser.add_argument("--figures", action="store_true",
+                        help="instead of building: check every figure's label layout and "
+                             "write a contact sheet. CONTENT may be a guide file, an asset "
+                             "directory, or one SVG; -o names the sheet PNG")
     parser.add_argument("--example", nargs="?", const="-", metavar="PATH",
                         help="write a sample content file to PATH (or stdout) and exit")
     args = parser.parse_args(argv)
+
+    if args.figures:
+        if not args.content:
+            parser.error("--figures needs a guide file, an asset directory, or an SVG")
+        target = args.content.resolve()
+        if not target.exists():
+            raise SystemExit(f"no such path: {target}")
+        if target.is_dir() or target.suffix.lower() in (".svg", ".png", ".jpg", ".jpeg", ".webp"):
+            figures = collect_figures(target)
+            default = (target / "figures-sheet" if target.is_dir()
+                       else target.with_name(target.stem + "-sheet"))
+        else:
+            content = load_content(target)
+            figures = figures_in(content, target.parent)
+            default = target.with_name(target.stem + "-figures")
+        out_base = args.out or default
+        if not figures:
+            raise SystemExit(f"no figures found in {target}")
+        findings = check_figures(figures)
+        ok = report_figure_findings(findings)
+        sheets = write_contact_sheet(figures, findings, out_base)
+        for sheet in sheets:
+            print(f"sheet: {sheet}")
+        return 0 if ok else 1
 
     if args.example:
         if args.example == "-":
@@ -703,6 +731,11 @@ def main(argv=None) -> int:
         front_pages = next((i for i, page in enumerate(rendered.pages)
                             if first_unit in page.anchors), 1)
         checks_ok = run_checks(out_pdf, geometry=themes.page_geometry(cfg), front_pages=front_pages)
+        figures = figures_in(content, base)
+        if figures:
+            # Label collisions are geometry, not taste: catch them on every build
+            # so a redraw cannot ship with cramped or crossed labels.
+            checks_ok = report_figure_findings(check_figures(figures)) and checks_ok
         if not checks_ok:
             print("checks reported problems above - the PDF was still written", file=sys.stderr)
     if not (args.keep or args.html):
@@ -716,6 +749,395 @@ def _page_count(pdf: Path) -> int:
         return pymupdf.open(str(pdf)).page_count
     except Exception:  # noqa: BLE001
         return 0
+
+# --------------------------------------------------------------------------- #
+# figure layout checks and contact sheet
+# --------------------------------------------------------------------------- #
+# Figures are checked on the same engine that ships the guide: WeasyPrint
+# renders each SVG into the A4 text column, then the PDF's own text boxes and
+# stroke segments are measured. Font substitution, CSS classes and transforms
+# are therefore resolved exactly as printed - a side-by-side approximation
+# would miss or invent collisions.
+FIGURE_MARGIN_MM = 15.0          # A4 margin; matches the themes' text column
+FIGURE_PRINT_WIDTH_MM = 180.0    # A4 width less two 15mm margins
+FIGURE_MIN_PT = 5.5              # below this a label is unreadable in print
+FIGURE_WARN_PT = 6.5             # small print; still readable but tight
+FIGURE_TOL = 0.8                 # pt an edge may touch before it is a collision
+FIGURE_MAX_HEIGHT_MM = 250.0     # keep each check figure on its own page
+FIGURE_CAP_MM = 94.0             # base.css caps a figure's height by default
+
+def _ascii(text: str) -> str:
+    return text.encode("ascii", "replace").decode("ascii")
+
+def _length(value, default: float) -> float:
+    match = re.fullmatch(r"(\d+(?:\.\d+)?)(%|mm)?", str(value or "").strip())
+    return float(match.group(1)) if match else default
+
+def figures_in(content: dict, base: Path) -> list[dict]:
+    """Every fig block, resolved, with the width it will print at."""
+    found = []
+    for section in content.get("sections") or []:
+        for item in section.get("items") or []:
+            if not (isinstance(item, dict) and len(item) == 1 and "fig" in item):
+                continue
+            val = item["fig"] or {}
+            src = val.get("file") or val.get("path")
+            if not src:
+                continue
+            width = 100.0
+            match = re.fullmatch(r"(\d+(?:\.\d+)?)(%|mm)", str(val.get("width", "")))
+            if match:
+                width = (float(match.group(1)) if match.group(2) == "%"
+                         else float(match.group(1)) / FIGURE_PRINT_WIDTH_MM * 100.0)
+            found.append({"path": (base / src).resolve(), "width": width,
+                          "max_height": _length(val.get("max_height"), FIGURE_CAP_MM)})
+    return _dedupe_figures(found)
+
+def collect_figures(target: Path) -> list[dict]:
+    """Figures from an asset directory, or a single SVG."""
+    if target.is_dir():
+        paths = sorted(p for p in target.rglob("*")
+                       if p.suffix.lower() in (".svg", ".png", ".jpg", ".jpeg", ".webp"))
+    else:
+        paths = [target]
+    return _dedupe_figures([{"path": p.resolve(), "width": 100.0,
+                             "max_height": FIGURE_CAP_MM} for p in paths])
+
+def _dedupe_figures(figures: list[dict]) -> list[dict]:
+    seen, out = {}, []
+    for fig in figures:
+        if not fig["path"].is_file():
+            raise SystemExit(f"figure not found: {fig['path']}")
+        key = fig["path"]
+        if key in seen:
+            seen[key]["width"] = max(seen[key]["width"], fig["width"])
+            seen[key]["max_height"] = max(seen[key]["max_height"], fig["max_height"])
+            continue
+        seen[key] = fig
+        out.append(fig)
+    return out
+
+def _svg_text_strings(root) -> list[str]:
+    """Every non-whitespace text string an SVG asks to show, outside defs."""
+    found = []
+    hidden = ("defs", "symbol", "clippath", "mask", "marker", "pattern")
+
+    def walk(node, inside_hidden=False):
+        name = node.tag.rsplit("}", 1)[-1].lower()
+        inside_hidden = inside_hidden or name in hidden
+        if name == "text" and not inside_hidden:
+            text = "".join(node.itertext())
+            text = "".join(text.split())
+            if text:
+                found.append(text)
+        for child in node:
+            walk(child, inside_hidden)
+
+    walk(root)
+    return found
+
+def _svg_dimensions(root) -> tuple[float, float] | None:
+    """Intrinsic width/height of the SVG root, in user units."""
+    def number(value):
+        match = re.match(r"\s*(\d+(?:\.\d+)?)", value or "")
+        return float(match.group(1)) if match else None
+    view = [float(v) for v in re.split(r"[\s,]+", (root.get("viewBox") or "").strip()) if v]
+    if len(view) == 4 and view[2] > 0 and view[3] > 0:
+        return view[2], view[3]
+    width, height = number(root.get("width")), number(root.get("height"))
+    if width and height:
+        return width, height
+    return None
+
+def _text_runs(page) -> list[tuple]:
+    """Label boxes: words joined within a label, separate labels kept apart."""
+    runs = []
+    for block in page.get_text("rawdict")["blocks"]:
+        for line in block.get("lines", []):
+            for span in line.get("spans", []):
+                chars = span.get("chars") or []
+                if not chars:
+                    continue
+                size = span["size"] or 1.0
+                current = []
+                for char in chars:
+                    if current and char["bbox"][0] - current[-1]["bbox"][2] > 0.55 * size:
+                        runs.append(_run_box(current, size))
+                        current = []
+                    current.append(char)
+                if current:
+                    runs.append(_run_box(current, size))
+    # WeasyPrint emits a word per span, so join runs that share a baseline and
+    # are separated only by a space. One label then reports as one label.
+    merged = []
+    for rect, text, size in runs:
+        if not text:
+            continue
+        if merged:
+            before, before_text, before_size = merged[-1]
+            gap = rect.x0 - before.x1
+            same_line = abs(rect.y1 - before.y1) < 0.4 * max(size, before_size)
+            if same_line and -1.0 < gap < 0.55 * max(size, before_size):
+                import pymupdf
+                merged[-1] = (pymupdf.Rect(min(before.x0, rect.x0), min(before.y0, rect.y0),
+                                           max(before.x1, rect.x1), max(before.y1, rect.y1)),
+                              f"{before_text} {text}", max(size, before_size))
+                continue
+        merged.append((rect, text, size))
+    return merged
+
+def _run_box(chars: list, size: float) -> tuple:
+    import pymupdf
+    return (pymupdf.Rect(min(c["bbox"][0] for c in chars),
+                         min(c["bbox"][1] for c in chars),
+                         max(c["bbox"][2] for c in chars),
+                         max(c["bbox"][3] for c in chars)),
+            "".join(c["c"] for c in chars).strip(), size)
+
+def _segment_hits_rect(p, q, rect) -> bool:
+    """Liang-Barsky clip: does segment p-q touch rect?"""
+    dx, dy = q[0] - p[0], q[1] - p[1]
+    t0, t1 = 0.0, 1.0
+    for num, den in ((p[0] - rect.x0, -dx), (rect.x1 - p[0], dx),
+                     (p[1] - rect.y0, -dy), (rect.y1 - p[1], dy)):
+        if den == 0:
+            if num < 0:          # parallel to this edge and outside it
+                return False
+        else:
+            t = num / den
+            if den < 0:
+                if t > t1:
+                    return False
+                t0 = max(t0, t)
+            else:
+                if t < t0:
+                    return False
+                t1 = min(t1, t)
+    return t0 < t1
+
+def _bezier_segments(p0, p1, p2, p3, steps: int = 16) -> list[tuple]:
+    points = [p0]
+    for i in range(1, steps + 1):
+        t = i / steps
+        mt = 1 - t
+        points.append((mt ** 3 * p0[0] + 3 * mt * mt * t * p1[0]
+                       + 3 * mt * t * t * p2[0] + t ** 3 * p3[0],
+                       mt ** 3 * p0[1] + 3 * mt * mt * t * p1[1]
+                       + 3 * mt * t * t * p2[1] + t ** 3 * p3[1]))
+    return list(zip(points, points[1:]))
+
+def _stroke_segments(page) -> list[tuple]:
+    """Every stroked line segment and rect/quad edge, curves flattened."""
+    segments = []
+    for drawing in page.get_drawings():
+        if "s" not in (drawing.get("type") or ""):
+            continue
+        for item in drawing.get("items", []):
+            kind = item[0]
+            if kind == "l":
+                segments.append((item[1], item[2]))
+            elif kind == "re":
+                r = item[1]
+                corners = [(r.x0, r.y0), (r.x1, r.y0), (r.x1, r.y1), (r.x0, r.y1)]
+                segments += [(corners[i], corners[(i + 1) % 4]) for i in range(4)]
+            elif kind == "qu":
+                q = item[1]
+                corners = [q.ul, q.ur, q.lr, q.ll]
+                segments += [(corners[i], corners[(i + 1) % 4]) for i in range(4)]
+            elif kind == "c":
+                segments += _bezier_segments(item[1], item[2], item[3], item[4])
+    return segments
+
+def check_figures(figures: list[dict]) -> list[dict]:
+    """Measure every SVG figure as it will print. Returns per-figure findings."""
+    svgs = [fig for fig in figures if fig["path"].suffix.lower() == ".svg"]
+    if not svgs:
+        return []
+    try:
+        import pymupdf
+        from weasyprint import HTML
+    except ImportError:
+        print("  figure checks need pymupdf and weasyprint", file=sys.stderr)
+        return []
+
+    findings = [{"path": fig["path"], "errors": [], "warnings": []} for fig in svgs]
+    sizes, strings = {}, {}
+    for fig in svgs:
+        try:
+            root = ET.parse(fig["path"]).getroot()
+        except ET.ParseError as exc:
+            findings[svgs.index(fig)]["errors"].append(f"invalid SVG: {exc}")
+            continue
+        strings[fig["path"]] = _svg_text_strings(root)
+        dims = _svg_dimensions(root)
+        if dims is None:
+            findings[svgs.index(fig)]["errors"].append(
+                "SVG needs a viewBox (or numeric width and height); it cannot be sized reliably")
+        else:
+            sizes[fig["path"]] = dims[0] / dims[1] if dims[1] else None
+
+    for fig in svgs:
+        ratio = sizes.get(fig["path"])
+        fraction = min(fig["width"] / 100.0, 1.0)
+        cap = min(fig.get("max_height", FIGURE_CAP_MM), FIGURE_MAX_HEIGHT_MM)
+        if ratio:
+            # A tall figure is width-limited by the height cap in base.css, so it
+            # prints, and its labels shrink, exactly as measured here.
+            fraction = min(fraction, (cap * ratio) / FIGURE_PRINT_WIDTH_MM)
+        fig["print_width"] = max(5.0, fraction * 100.0)
+
+    work = Path(tempfile.mkdtemp())
+    try:
+        parts = []
+        for fig in svgs:
+            parts.append(f'<div class="fig"><img src="{fig["path"].as_uri()}" '
+                         f'style="width:{fig["print_width"]:g}%"></div>')
+        document = (
+            '<!DOCTYPE html><html><head><meta charset="utf-8"><style>'
+            f'@page{{size:A4;margin:{FIGURE_MARGIN_MM:g}mm}}'
+            'html,body{margin:0;padding:0}'
+            f'img{{display:block;width:100%;max-height:{FIGURE_MAX_HEIGHT_MM:g}mm}}'
+            '.fig+.fig{break-before:page}'
+            '</style></head><body>' + "".join(parts) + '</body></html>')
+        pdf = work / "figures.pdf"
+        HTML(string=document).write_pdf(str(pdf))
+        pages = pymupdf.open(str(pdf))
+        if pages.page_count != len(svgs):
+            for finding in findings:
+                finding["errors"].append(
+                    f"renderer produced {pages.page_count} pages for {len(svgs)} figures; "
+                    "one SVG failed to render")
+            return findings
+
+        margin = FIGURE_MARGIN_MM / 25.4 * 72.0
+        canvas_w = pages[0].rect.width - 2 * margin
+        for finding, fig, page in zip(findings, svgs, pages):
+            ratio = sizes.get(fig["path"])
+            width_pt = canvas_w * fig["print_width"] / 100.0
+            area = pymupdf.Rect(margin, margin, margin + width_pt,
+                                margin + (width_pt / ratio if ratio else width_pt))
+            runs = _text_runs(page)
+            segments = _stroke_segments(page)
+            shown = "".join("".join(text.split()) for _rect, text, _size in runs)
+            for source in strings.get(fig["path"], []):
+                if source not in shown:
+                    finding["errors"].append(
+                        f"text {_ascii(source)[:34]!r} is missing from the render - "
+                        "it falls outside the viewBox and is clipped, or is hidden")
+            for rect, text, size in runs:
+                label = _ascii(text)[:34]
+                if size < FIGURE_MIN_PT:
+                    finding["errors"].append(
+                        f"label {label!r} prints at {size:.1f}pt - unreadable")
+                elif size < FIGURE_WARN_PT:
+                    finding["warnings"].append(
+                        f"label {label!r} prints at {size:.1f}pt - small")
+                if (rect.x0 < area.x0 - 1.5 or rect.y0 < area.y0 - 1.5
+                        or rect.x1 > area.x1 + 1.5 or rect.y1 > area.y1 + 1.5):
+                    finding["errors"].append(
+                        f"label {label!r} falls outside the figure area - it will be clipped")
+            for i in range(len(runs)):
+                for j in range(i + 1, len(runs)):
+                    a = runs[i][0] + (FIGURE_TOL, FIGURE_TOL, -FIGURE_TOL, -FIGURE_TOL)
+                    b = runs[j][0] + (FIGURE_TOL, FIGURE_TOL, -FIGURE_TOL, -FIGURE_TOL)
+                    if a.intersects(b):
+                        finding["errors"].append(
+                            f"labels overlap: {_ascii(runs[i][1])[:24]!r} / "
+                            f"{_ascii(runs[j][1])[:24]!r}")
+            for rect, text, _size in runs:
+                # Shrink to the label's core: a baseline or descender touching a
+                # line is normal, ink crossing the letters is not.
+                core = pymupdf.Rect(rect.x0 + 0.12 * rect.width,
+                                    rect.y0 + 0.30 * rect.height,
+                                    rect.x1 - 0.12 * rect.width,
+                                    rect.y1 - 0.28 * rect.height)
+                hits = [(p, q) for p, q in segments if _segment_hits_rect(p, q, core)]
+                if hits:
+                    where = tuple(round(v, 1) for v in hits[0][0])
+                    finding["warnings"].append(
+                        f"label {_ascii(text)[:24]!r} is crossed by a line at {where} - "
+                        "move it clear or give it a white halo")
+    except Exception as exc:  # noqa: BLE001
+        findings[0]["errors"].append(f"figure render failed: {exc}")
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+    return findings
+
+def report_figure_findings(findings: list[dict]) -> bool:
+    """Print findings; return False when any figure has an error."""
+    errors = sum(len(f["errors"]) for f in findings)
+    warnings = sum(len(f["warnings"]) for f in findings)
+    if not findings:
+        return True
+    if not errors and not warnings:
+        print(f"  figures: {len(findings)} SVG checked, no label problems")
+        return True
+    for finding in findings:
+        if not (finding["errors"] or finding["warnings"]):
+            continue
+        print(f"  {finding['path'].name}:", file=sys.stderr)
+        for message in (finding["errors"] + finding["warnings"])[:12]:
+            print(f"    {message}", file=sys.stderr)
+        extra = len(finding["errors"]) + len(finding["warnings"]) - 12
+        if extra > 0:
+            print(f"    ... {extra} more", file=sys.stderr)
+    print(f"  figures: {len(findings)} SVG checked, {errors} errors, {warnings} warnings",
+          file=sys.stderr)
+    return errors == 0
+
+def write_contact_sheet(figures: list[dict], findings: list[dict],
+                        out_base: Path, columns: int = 2) -> list[Path]:
+    """One PNG per page showing many figures at once, for a single eye pass."""
+    from weasyprint import HTML
+    import pymupdf
+
+    issues = {f["path"]: len(f["errors"]) for f in findings}
+    names = [fig["path"].name for fig in figures]
+    shared = {name for name in names if names.count(name) > 1}
+    rows, cells = [], []
+    for fig in figures:
+        bad = issues.get(fig["path"], 0)
+        mark = f"  !{bad}" if bad else ""
+        label = (f'{fig["path"].parent.name}/{fig["path"].name}'
+                 if fig["path"].name in shared else fig["path"].name)
+        cells.append(
+            f'<td><div class="cap{" bad" if bad else ""}">{html.escape(label)}'
+            f'{mark}</div><img src="{fig["path"].as_uri()}"></td>')
+        if len(cells) == columns:
+            rows.append("<tr>" + "".join(cells) + "</tr>")
+            cells = []
+    if cells:
+        rows.append("<tr>" + "".join(cells) + "</tr>")
+    document = (
+        '<!DOCTYPE html><html><head><meta charset="utf-8"><style>'
+        '@page{size:A4;margin:8mm}'
+        'html,body{margin:0;padding:0}'
+        'table{width:100%;border-collapse:collapse}'
+        'tr{break-inside:avoid}'
+        'td{width:50%;padding:2mm 3mm;vertical-align:top}'
+        '.cap{font-family:sans-serif;font-size:6.5pt;color:#444;margin-bottom:1mm}'
+        '.cap.bad{color:#a11616;font-weight:bold}'
+        'img{display:block;max-width:100%;max-height:76mm}'
+        '</style></head><body><table>' + "".join(rows) + '</table></body></html>')
+
+    work = Path(tempfile.mkdtemp())
+    try:
+        pdf = work / "sheet.pdf"
+        HTML(string=document).write_pdf(str(pdf))
+        pages = pymupdf.open(str(pdf))
+        out_base.parent.mkdir(parents=True, exist_ok=True)
+        stem = out_base.name
+        if stem.lower().endswith(".png"):
+            stem = stem[:-4]
+        saved = []
+        for i, page in enumerate(pages, 1):
+            name = f"{stem}.png" if pages.page_count == 1 else f"{stem}-{i}.png"
+            path = out_base.parent / name
+            page.get_pixmap(dpi=150).save(str(path))
+            saved.append(path)
+        return saved
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 # --------------------------------------------------------------------------- #

@@ -68,6 +68,32 @@ Split combined figures into separate source diagrams or panels when needed for
 legibility, preserving each panel's geometry. Use `fig.max_height` when the
 default height cap would shrink detailed labels excessively.
 
+### Label layout and the figure pass
+
+Reserve label space before drawing: axis titles in the margins, tick labels
+outside the axis, keys in their own band, callouts in a clear column. Two labels
+never share space; keep about 1% of the width clear between text and any stroke,
+and end leader lines or curves 6-10 units short of their label. A label that must
+cross a line needs a white halo (`paint-order="stroke" stroke="#fff"
+stroke-width="3"`). In a 720-unit viewBox that prints at 180mm, 10px is about
+7.1pt: nothing below 10px, and body labels at 12px or more. Keep text at least 6
+units inside the viewBox edge.
+
+Author the figure, then verify it in two passes that together take seconds:
+
+1. `python build.py <chapter.yaml or assets dir> --figures` renders every SVG at
+   print size in the guide's own engine and reports label overlap, text clipped
+   by the viewBox, unreadable type and lines crossing labels. Fix and rerun until
+   it exits clean; the same numeric check runs on every normal build.
+2. View the contact sheet it writes. It shows every figure at once, with `!n`
+   error counts. Judge what geometry cannot: balance, whitespace, arrows aimed at
+   the wrong element, disconnected boxes, panels of unequal weight. Open a
+   single figure at full print size only when the sheet flags it.
+
+The chapter worker owns both passes for its own figures. The main agent runs the
+command once on the assembled guide and views the combined sheet; that is the
+final cross-chapter figure check.
+
 If a source is technically wrong, make the smallest necessary correction,
 preserve the rest of its geometry and record the correction internally. An
 additional explanatory figure without a source diagram may use an appropriate
