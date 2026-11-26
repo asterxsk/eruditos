@@ -10,6 +10,29 @@ appearance, the pdfcn theme, so the only choice is **mode**. The guide opens wit
 a contents table, followed directly by topics. The shared renderer owns layout,
 mathematics, numbering and PDF checks; the agent writes content and figure assets.
 
+## One `work/` folder
+
+Create `work/` in the current working directory and do everything inside it:
+source extracts, chapter YAML, manifests, figure assets, contact sheets, coverage
+records, build directories and the rendered guide. Nothing of the job sits beside
+that folder, and another guide in the same directory reuses `work/` rather than
+creating a second workspace folder.
+
+```bash
+mkdir -p work/assets
+python build.py work/guide.yaml --mode full    # -> work/guide.pdf, work/guide.build/
+```
+
+`build.py` writes the PDF beside its content file and the build directory beside
+that PDF, so a content file inside `work/` keeps both there. The finished guide is
+the only file that leaves: once it passes verification, move it to the current
+working directory under a descriptive filename and leave the working copies
+behind.
+
+```bash
+mv work/guide.pdf "Demand and Supply - Study Guide.pdf"
+```
+
 ## Start with the harness's question tool
 
 Before drafting or rendering, collect the user's mode through the harness's
@@ -84,7 +107,7 @@ and image-only pages. Inspect examinable figures visually; text extraction alone
 does not establish coverage. Preserve source order and meaning where they matter,
 especially algorithm steps, code behaviour and definitions.
 
-Keep an internal inventory mapping topics and figures to source locations and
+Keep an inventory in `work/` mapping topics and figures to source locations and
 output sections. In full mode, use it to check the requested coverage. In quick
 mode, record the intentional selection. The PDF itself is source-neutral: no
 author/student details, course codes, copied experiment identifiers or source
@@ -120,7 +143,7 @@ more in a 720-unit figure that prints at 180mm (12px for body labels), and keep
 text at least 6 units inside the viewBox edge. Full rules:
 [CONTENT-FORMAT.md](CONTENT-FORMAT.md#draw-figures-so-labels-cannot-collide).
 
-One command checks this: `python build.py guide.yaml --figures` (or a chapter
+One command checks this: `python build.py work/guide.yaml --figures` (or a chapter
 file, or an asset directory) renders every SVG at print size in the guide's own
 PDF engine and reports label overlap, clipped text, unreadable type and lines
 crossing labels. It also writes one contact-sheet PNG with all figures
@@ -142,19 +165,20 @@ even when the output is one PDF. A single chapter does not need artificial split
 1. The main agent inventories the source and defines scope or quick selection,
    chapter boundaries, terminology, figure conventions and mode.
 2. Assign one substantial chapter or two short related chapters per worker. Give
-   each worker exclusive ownership of its chapter YAML, assets and coverage record.
-   Tell workers they share the workspace and must not overwrite other chapters or
-   edit global renderer/styles. Each worker runs `python build.py <chapter>
-   --figures`, fixes every reported label problem and views its own contact sheet
-   before returning. Workers return content, figures, unresolved issues
-   and relevant numerical/code validation; they do not make final contents or PDFs.
+   each worker exclusive ownership of its chapter YAML, assets and coverage record
+   under `work/`. Tell workers they share the workspace, must keep every file they
+   create inside `work/`, and must not overwrite other chapters or edit global
+   renderer/styles. Each worker runs `python build.py <chapter> --figures`, fixes
+   every reported label problem and views its own contact sheet before returning.
+   Workers return content, figures, unresolved issues and relevant
+   numerical/code validation; they do not make final contents or PDFs.
 3. Run workers in waves within available slots. Avoid nested guide/chapter fan-out.
    The main agent checks accuracy, selection/coverage and figure fidelity, resolves
    overlaps and cross-references, then compiles one canonical YAML file per guide.
 4. Render and inspect the complete PDF, so contents, pagination and numbering are
-   global. Run `python build.py guide.yaml --figures` once on the canonical guide
-   and view the combined sheet; this is the only cross-chapter figure pass. Do not
-   concatenate independently styled chapter PDFs.
+   global. Run `python build.py work/guide.yaml --figures` once on the canonical
+   guide and view the combined sheet; this is the only cross-chapter figure pass.
+   Do not concatenate independently styled chapter PDFs.
 
 If delegation is unavailable, disclose the limitation and agree on a serial
 fallback; never claim subagents ran when they did not.
@@ -167,15 +191,16 @@ Use only the content primitives the renderer supports: `p`, `pts`, `h2`, `h3`,
 They are building blocks, not separate guide modes.
 
 ```bash
-python build.py --example guide.yaml
-python build.py guide.yaml --mode full
+python build.py --example work/guide.yaml
+python build.py work/guide.yaml --mode full
 ```
 
-For chapter workers, put the chapter paths in a manifest and assemble first:
+For chapter workers, put the chapter paths in a manifest under `work/` and
+assemble first:
 
 ```bash
-python assemble.py manifest.yaml -o guide.yaml
-python build.py guide.yaml --mode quick
+python assemble.py work/manifest.yaml -o work/guide.yaml
+python build.py work/guide.yaml --mode quick
 ```
 
 Write prose that carries a definition, condition, distinction or explanation;
@@ -215,5 +240,7 @@ pages, including chapter transitions, equations, tables, code and figures.
 - No obsolete guide-type, question-bank, exam-frame or preliminary-page machinery
   appears in the PDF. Genuine content-specific note titles remain allowed.
 
-Deliver the PDF with a descriptive filename. State material verification limits
-truthfully and keep the coverage/selection record available for follow-up topics.
+Deliver the PDF from the current working directory — moved out of `work/`, with
+nothing else copied alongside it — under a descriptive filename. State material
+verification limits truthfully and keep the coverage/selection record in `work/`
+for follow-up topics.

@@ -5,15 +5,19 @@ writes; the pdfcn theme controls appearance. Every guide opens with contents,
 followed by topics.
 
 ```bash
-python build.py --example guide.yaml
-python build.py guide.yaml --mode full
+python build.py --example work/guide.yaml
+python build.py work/guide.yaml --mode full
 ```
 
 CLI settings override the file. Renderer fallbacks are `mode: full`; the theme is
 fixed to pdfcn. Collect a missing mode with the harness's built-in question tool,
 recommend Full for an in-depth guide, then use the supplied source or request it
 if absent. Quick is for skimming and last-minute revision. The only modes are
-`full`, `quick`. Output is `<content-stem>.pdf` unless `-o` supplies a path.
+`full`, `quick`. Output is `<content-stem>.pdf` beside the content file, with
+intermediate files in `<content-stem>.build/`, unless `-o` supplies a path. Keep
+the content file, assets, build directory and PDF inside one `work/` folder in
+the current working directory; only the verified final PDF is moved out to that
+directory.
 
 Full contains concise textbook-style topic answers covering the requested
 essentials. Quick is a deliberately selective crux for revision, not the same
@@ -186,7 +190,7 @@ labels as `<text>`, not outlined paths, so the checker can measure them.
 Check every figure before assembly and again on the final guide:
 
 ```bash
-python build.py assets/ --figures      # or: python build.py guide.yaml --figures
+python build.py work/assets/ --figures      # or: python build.py work/guide.yaml --figures
 ```
 
 The command renders each SVG at the width it will actually print at - the
@@ -202,12 +206,12 @@ so a redraw cannot skip it.
 
 ## Chapter assembly
 
-For a multi-chapter guide, chapter workers write separate files with `sections: [...]`.
-Their figure/code paths are relative to their own chapter file. The main agent
-defines global settings and order in a manifest:
+For a multi-chapter guide, chapter workers write separate files with `sections: [...]`
+under `work/`. Their figure/code paths are relative to their own chapter file. The
+main agent defines global settings and order in a manifest:
 
 ```yaml
-# manifest.yaml
+# work/manifest.yaml
 meta:
   title: Economics and Management
 mode: quick
@@ -217,8 +221,8 @@ chapters:
 ```
 
 ```bash
-python assemble.py manifest.yaml -o guide.yaml
-python build.py guide.yaml --mode quick
+python assemble.py work/manifest.yaml -o work/guide.yaml
+python build.py work/guide.yaml --mode quick
 ```
 
 Chapter paths resolve from the manifest. The assembler preserves their order and

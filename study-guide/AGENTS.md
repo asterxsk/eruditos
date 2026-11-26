@@ -32,6 +32,11 @@ to know belongs in `CONTENT-FORMAT.md`. Do not reintroduce per-guide generator
 scripts: if a block is rendered differently for one guide, that is a missing option
 in `build.py`.
 
+Every guide job runs in one `work/` folder in the current working directory:
+source extracts, content files, assets, build directories and the rendered PDF all
+stay inside it, and only the verified final PDF is moved out to that directory.
+Keep the flags and the docs aligned with that layout.
+
 `picker/` stays the source of truth for appearance - `base.css` for the stylesheet,
 `theme.py` for the theme assets, `presets/pdfcn.json` for the single preset.
 The guide starts with contents, followed directly by topics. No covers,
