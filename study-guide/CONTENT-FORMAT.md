@@ -85,7 +85,7 @@ when useful. Generic semantic headings are not printed.
 For `pdfcn`, use `h3` for a specific explanation or a worked example's setup,
 `p` for short paragraphs, and `work` for the calculation itself. Existing
 SVG and raster figures keep their artwork and can use the usual sizing fields.
-The preset uses locally installed SF Pro Display or bundled Guide Sans. Set
+The theme uses locally installed SF Pro Display or bundled Guide Sans. Set
 `SF_PRO_DISPLAY_DIR` to the directory containing the local SF Pro Display OTF
 files if the PDF builder needs an explicit path.
 

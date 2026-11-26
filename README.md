@@ -118,7 +118,9 @@ study-guide/
 ├── assemble.py         chapter files to one canonical content file
 ├── AGENTS.md           notes for agents working on the skill
 ├── docs/
-├── picker/             base.css, theme.py, presets/pdfcn.json
+├── theme.py            pdfcn tokens, page geometry, fonts and @page rules
+├── base.css            the static stylesheet theme.py emits ahead of its tokens
+├── fonts/              bundled woff2: Guide Sans (Lato) and DejaVu Sans Mono
 └── ...
 professor/
 ├── SKILL.md

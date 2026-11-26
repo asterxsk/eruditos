@@ -25,10 +25,9 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-PICKER = HERE / "picker"
-sys.path.insert(0, str(PICKER))
+sys.path.insert(0, str(HERE))
 
-import theme as themes  # noqa: E402  (needs PICKER on sys.path)
+import theme as themes  # noqa: E402  (needs HERE on sys.path)
 
 MODES = ("full", "quick")
 BLOCKS = {"h2", "h3", "p", "pts", "math", "fig", "table", "note", "tip",
@@ -189,7 +188,7 @@ _MATHJAX_ROOT_CACHE: list[Path | None] = []
 def _mathjax_root() -> Path | None:
     if _MATHJAX_ROOT_CACHE:
         return _MATHJAX_ROOT_CACHE[0]
-    candidates = [PICKER / "node_modules", HERE / "node_modules", Path.cwd() / "node_modules"]
+    candidates = [HERE / "node_modules", Path.cwd() / "node_modules"]
     found = None
     for base in candidates:
         if (base / "mathjax-full").exists():
@@ -706,10 +705,8 @@ def main(argv=None) -> int:
     if work.exists():
         shutil.rmtree(work)
     work.mkdir(parents=True)
-    cfg = json.loads((PICKER / "presets" / f"{theme_name}.json").read_text(encoding="utf-8"))
-    themes.build(cfg, work)
-    appearance = "light" if "light" in (cfg.get("themes") or []) and "dark" not in (cfg.get("themes") or []) else "dark"
-    text_colour = cfg[appearance]["text"]
+    themes.build(work)
+    text_colour = themes.TEXT
     math = Math(text_colour, display_size=14.0)
 
     # figures are copied in so the build dir is self-contained and base_url works
@@ -752,7 +749,7 @@ def main(argv=None) -> int:
         first_unit = "u" + str(sections[0].get("num") or "01") if sections else None
         front_pages = next((i for i, page in enumerate(rendered.pages)
                             if first_unit in page.anchors), 1)
-        checks_ok = run_checks(out_pdf, geometry=themes.page_geometry(cfg), front_pages=front_pages)
+        checks_ok = run_checks(out_pdf, geometry=themes.page_geometry(), front_pages=front_pages)
         figures = figures_in(content, base)
         if figures:
             # Label collisions are geometry, not taste: catch them on every build
@@ -1170,8 +1167,8 @@ def run_checks(pdf: Path, geometry: dict | None = None, front_pages: int = 1) ->
 
     The seam reference is the page's *modal* colour, not a column at the centre:
     on a page with a dark code card the centre column is code, and a reference
-    taken there reports every margin as broken. Grain averages to the page tone,
-    so the modal colour is the page background whatever sits on top of it.
+    taken there reports every margin as broken. The page background dominates
+    each page, so the modal colour is the background whatever sits on top of it.
     """
     try:
         import pymupdf
@@ -1242,13 +1239,11 @@ def run_checks(pdf: Path, geometry: dict | None = None, front_pages: int = 1) ->
             return (qr * 3 + 1, qg * 3 + 1, qb * 3 + 1)
 
         # The bug this catches is a *step* at the content-box boundary: the
-        # margin keeps the flat background-color while the content box gets the
-        # gradient and grain, so a hard band appears at x = 15mm or y = 19mm.
-        # So compare just outside the boundary with just inside it, in rows or
-        # columns that hold no content. Comparing two margins with each other
-        # fails instead: the gradient is tilted, so left and right genuinely
-        # differ by a few levels. And comparing a page-wide reference fails
-        # because a big card can own the page's modal colour.
+        # margin keeps one tone while the content box gets another, so a hard
+        # band appears at x = 15mm or y = 19mm. So compare just outside the
+        # boundary with just inside it, in rows or columns that hold no content.
+        # Comparing two margins with each other fails instead, and comparing a
+        # page-wide reference fails because a big card can own the modal colour.
         inner = max(2, band - 3)
 
         def strip(x0, x1, y0, y1):
