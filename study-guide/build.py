@@ -453,7 +453,21 @@ def render_block(item, math: Math, base: Path) -> tuple[str, str]:
         else:
             tex, num = str(val), None
         num_html = f'<span class="eqn">({num})</span>' if num else ""
-        return kind, f'<div class="eq">{math.placeholder(tex, display=True)}{num_html}</div>'
+        align = val.get("align", "center") if isinstance(val, dict) else "center"
+        if align not in ("left", "center"):
+            raise SystemExit("math.align must be left or center")
+        equation = f'<div class="eq eq-{align}">{math.placeholder(tex, display=True)}{num_html}</div>'
+        where = val.get("where") if isinstance(val, dict) else None
+        if where is None:
+            return kind, equation
+        if not isinstance(where, list) or not where or any(not isinstance(x, str) for x in where):
+            raise SystemExit("math.where must be a nonempty list of symbol-definition strings")
+        position = val.get("where_position", "right")
+        if position not in ("right", "below"):
+            raise SystemExit("math.where_position must be right or below")
+        glossary = '<div class="math-where"><strong>Where</strong>' + ''.join(
+            f'<div>{inline(x, math)}</div>' for x in where) + '</div>'
+        return kind, f'<div class="formula-where formula-where-{position}">{equation}{glossary}</div>'
     if kind == "algo":
         return kind, algo_card(val, math)
     if kind == "code":
@@ -462,6 +476,15 @@ def render_block(item, math: Math, base: Path) -> tuple[str, str]:
         title = val.get("title") or ""
         steps = val.get("steps") or []
         rows = []
+        nested = val.get("items")
+        if nested is not None:
+            if steps or not isinstance(nested, list):
+                raise SystemExit("work.items must be a list and cannot be combined with steps")
+            for child in nested:
+                child_kind, child_html = render_block(child, math, base)
+                if child_kind in ("h2", "work"):
+                    raise SystemExit("work.items cannot contain h2 or nested work blocks")
+                rows.append(child_html)
         for step in steps:
             if isinstance(step, dict):
                 cls = f"cont {step['c']}" if step.get("c") else "cont"
@@ -469,7 +492,12 @@ def render_block(item, math: Math, base: Path) -> tuple[str, str]:
             else:
                 rows.append(f'<span class="cont">{inline(step, math)}</span>')
         title_html = f'<div class="work-h">{html.escape(str(title))}</div>' if title else ""
-        return kind, (f'<div class="work">{title_html}'
+        classes = "work"
+        if val.get("keep_together"):
+            classes += " work-keep"
+        if val.get("plain"):
+            classes += " work-plain"
+        return kind, (f'<div class="{classes}">{title_html}'
                       f'<div class="work-b">{"".join(rows)}</div></div>')
     if kind in ("note", "tip"):
         title = val.get("title") or ""

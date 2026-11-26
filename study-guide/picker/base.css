@@ -392,3 +392,23 @@ body[data-theme="pdfcn"] table.data td {
 }
 body[data-theme="pdfcn"] table.data th { font: 700 10pt/1.31 var(--font-body); color: var(--strong); }
 body[data-theme="pdfcn"] .cap { margin: 3pt 0 9pt; }
+
+/* Optional symbol glossary attached to its display equation. */
+.eq.eq-left { text-align: left; }
+.work-keep { break-inside: avoid; }
+body[data-theme="pdfcn"] .work.work-plain {
+  border: 0; background: none; padding: 0; margin: 7pt 0 9pt;
+}
+.work-plain .work-b p:last-child { margin-bottom: 0; }
+.formula-where { break-inside: avoid; margin: 11pt 0 14pt; }
+.formula-where-right { display: table; width: 100%; table-layout: fixed; }
+.formula-where-right > .eq { display: table-cell; width: auto; vertical-align: top; padding-right: 12pt; }
+.formula-where-right > .math-where { display: table-cell; width: 37%; vertical-align: top; }
+.formula-where .eq { margin: 0 !important; }
+.math-where { font-size: 9pt; line-height: 1.32; text-align: left; }
+.math-where > strong { display: block; margin-bottom: 3pt; }
+.math-where > div { margin-bottom: 2pt; }
+.formula-where-below > .math-where { margin-top: 5pt; }
+.math-where span.imath svg { width: auto; height: auto; }
+
+

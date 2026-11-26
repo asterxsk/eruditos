@@ -91,6 +91,12 @@ files if the PDF builder needs an explicit path.
 
 ### Tables across pages
 
+A `work` block may use `items: [...]` instead of `steps` to group paragraphs,
+math and tables together. Its optional `keep_together: true` keeps that group on
+one page when it fits; `plain: true` removes the panel treatment in pdfcn. These
+options do not change default work blocks. Nested `work` or `h2` blocks are not
+allowed inside `work.items`.
+
 Use one `table` block per logical table, with one `head` and all its `rows`.
 The renderer paginates long tables and repeats the header only on continuation
 pages. Keep distinct tables in separate blocks even if their column labels match.
@@ -249,3 +255,12 @@ PDF for correct contents destinations, readable formulas/figures, missing assets
 clipped tables or code, orphaned headings and avoidable empty areas. Contents and
 the final page can naturally be short. Neither mode nor a successful render
 establishes source accuracy or coverage; those remain authoring checks.
+
+
+### Formula and symbol glossary
+
+A `math` mapping optionally accepts `align: left|center` (default `center`),
+`where: ["$x$: observed value", ...]`, and `where_position: right|below`
+(default `right`). The equation and its **Where** glossary stay together.
+Use `below` for equations too wide for the 63% formula column. Definitions
+accept the usual inline markup. Omit these fields to preserve normal display math.
