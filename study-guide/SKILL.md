@@ -1,60 +1,43 @@
 ---
 name: "study-guide"
-description: "Build PDF study guides from slides, textbook chapters, lab manuals, code, and notes in Paper, PaperX, Obsidian, or pdfcn. Full gives concise textbook-style topic answers; quick selects the crux for revision. PaperX supports redrawn figures and chapter subagents."
+description: "Build PDF study guides from slides, textbook chapters, lab manuals, code, and notes. Full gives concise textbook-style topic answers; quick selects the crux for revision."
 ---
 
 # Study Guide
 
-Turn the learner's material into a standalone PDF reference. Choose **theme** and
-**mode** independently. Every theme opens with a contents table, followed directly
-by topics. The shared renderer owns layout, mathematics, numbering and PDF checks;
-the agent writes content and figure assets.
+Turn the learner's material into a standalone PDF reference. There is one
+appearance, the pdfcn theme, so the only choice is **mode**. The guide opens with
+a contents table, followed directly by topics. The shared renderer owns layout,
+mathematics, numbering and PDF checks; the agent writes content and figure assets.
 
 ## Start with the harness's question tool
 
-Before drafting or rendering, collect the user's theme and mode through the
-harness's built-in question/input tool. Inspect the tools actually available
-and permitted in the current mode; do not guess a tool name or change modes.
-Ask both missing choices together in one batch when supported. If the tool only
-supports one question at a time, ask them consecutively before requesting source.
-Reuse choices explicitly supplied in the request or earlier in the conversation;
-do not ask the user to answer them again.
+Before drafting or rendering, collect the user's mode through the harness's
+built-in question/input tool. Inspect the tools actually available and permitted
+in the current mode; do not guess a tool name or change modes. Reuse a choice
+explicitly supplied in the request or earlier in the conversation; do not ask
+the user to answer it again.
 
-- **Theme:** Paper (`paper`), PaperX (`paperx`), Obsidian (`obsidian`), or pdfcn (`pdfcn`). Paper is
-  light with dark code cards; Obsidian is dark; PaperX is a compact white academic
-  layout with serif body text, sans-serif headings and stronger coloured left rules.
-  pdfcn uses SF Pro Display when installed, blue topic numbers on gray heading
-  bands, and clear spacing for explanatory subheads and worked examples. It uses
-  the same shared PDF builder and does not require Node.js.
 - **Mode:** offer **Full (Recommended)** (`full`) and **Quick** (`quick`). Explain
   the choice in the question: Full is recommended for a proper, in-depth study
   guide with clear topic explanations and the important exam material. Quick is
   only for skimming, rapid recap and last-minute revision: selected key points,
   formulas and cues, with less explanation and potentially less coverage.
-  Theme does not change mode. Recommend Full, but wait for the user's choice
-  rather than silently selecting it.
+  Recommend Full, but wait for the user's choice rather than silently selecting it.
 
-Include any genuinely necessary, independent scope clarification in this opening
-batch if it is already apparent from the request. Do not add board, question-bank,
-code-guide, marks-format or other removed settings. If a setting is unanswered,
-keep it pending; an asynchronous tool acknowledgement, preselected option or
-timeout is not an answer. If no built-in question tool is available and permitted,
-ask the same concise questions in chat and explain that limitation once.
+Do not ask about theme, board, question-bank, code-guide, marks-format or other
+removed settings. If a setting is unanswered, keep it pending; an asynchronous
+tool acknowledgement, preselected option or timeout is not an answer. If no
+built-in question tool is available and permitted, ask the same concise question
+in chat and explain that limitation once.
 
-After the settings are answered, use the source already supplied in the
-conversation (attachments, pasted material, paths or links). Do not ask for it
-again. If no source was supplied, ask the user to attach, paste or identify the
-material, then wait for it before harvesting or drafting. Request attachments in
-ordinary chat when the harness's input tool accepts text only; do not pretend it
-can receive file uploads. Ask a later source-dependent clarification only when
-inspection reveals an ambiguity that materially blocks the guide.
-
-The read-only gallery at `picker/server.py` can show the theme samples when
-the learner needs to compare them. Run it as a hidden process if used, take the
-choice through the harness's built-in question tool when available, and stop the
-process when done. The gallery is optional and does not replace the opening questions.
-A theme named in the request needs no gallery or repeat selection. If the gallery
-cannot be shown, list the same names; do not silently choose a saved design.
+The skill then uses the source already supplied in the conversation (attachments,
+pasted material, paths or links). Do not ask for it again. If no source was
+supplied, ask the user to attach, paste or identify the material, then wait for it
+before harvesting or drafting. Request attachments in ordinary chat when the
+harness's input tool accepts text only; do not pretend it can receive file
+uploads. Ask a later source-dependent clarification only when inspection reveals
+an ambiguity that materially blocks the guide.
 
 ### Full
 
@@ -65,6 +48,15 @@ conditions, formulas and units, plus the steps or examples needed to understand
 and apply them. Keep the terminology and distinctions a learner needs to answer
 accurately. Use connected explanation where it helps, without exhaustive textbook
 detail, repeated definitions or filler.
+
+**Theory subjects.** For a mostly theoretical subject, explain each concept in
+plain, connected language while keeping every keyword, key term and technical
+phrase the examiner expects. Simplify the sentence structure and the reasoning,
+never the vocabulary: the learner must be able to restate the answer in their own
+words and still use the terms that earn marks. Do not replace a keyword with a
+loose everyday synonym, and do not drop one to make a sentence flow. Say what the
+concept is, why it holds or what it assumes, and where it applies, in short
+paragraphs or `theory` points.
 
 Code, algorithms, equations, diagrams and worked examples belong naturally where
 the source contains them or the concept needs them. There is no separate code
@@ -99,7 +91,7 @@ author/student details, course codes, copied experiment identifiers or source
 citations unless the learner explicitly asks for them. Its own chapter and topic
 numbers are navigation and are allowed.
 
-All themes begin with **contents, then topics**. Do not add a cover, terminal card,
+All guides begin with **contents, then topics**. Do not add a cover, terminal card,
 preliminary guide, paper pattern, checklist, board-selection prompt, exam-answer
 frame, question/answer label, likely-question star, or printed instructions on
 how to write an answer. Do not print generic readiness claims. Genuine content
@@ -107,30 +99,13 @@ headings and concise, content-specific notes are useful; boilerplate is not.
 
 ### Figure policy
 
-**Paper and Obsidian:** include source screenshots for in-scope diagrams, cropped
-with all labels, axes, arrows, annotations and legends intact. Preserve their
-original colours and readable backgrounds, including on dark pages.
-
-**pdfcn:** reuse existing SVG or raster diagrams and keep their content, colours,
-labels, and proportions intact. Use short, concept-specific `h3` headings to
+Reuse existing SVG or raster diagrams and keep their content, colours, labels, and
+proportions intact. Use short, concept-specific `h3` headings to
 introduce a mechanism or example when it helps the reader follow a topic.
 
-**PaperX:** read [references/paperx.md](references/paperx.md) before drafting.
-Redraw instructional figures, preferably as self-contained SVG. Inspect their
-sources first and preserve all examinable values, labels, units and relationships.
-Keep the source diagram's shapes and relative layout: circles stay circles,
-3D blocks stay 3D, and circuit symbols and timing waveforms retain their form.
-Retain the detail needed for accurate connections and sequencing; do not replace
-a source diagram with a simpler generic schematic. Verify every SVG against its
-source at readable size, then inspect its labels and connections in the final PDF.
-Additional explanatory figures may clarify source-backed concepts; label schematic
-or illustrative plots where appropriate and never fabricate empirical data.
-Intrinsically visual evidence, such as a photo, can keep its source image if a
-redraw would change its meaning; record that exception internally.
-
-For either policy, check the smallest labels in the final PDF. Report missing or
-unrecoverable figures rather than claiming coverage. Figure-generation code is
-allowed; per-guide PDF generator scripts are not. Use the shared `fig`, `table`,
+Check the smallest labels in the final PDF. Report missing or unrecoverable
+figures rather than claiming coverage. Figure-generation code is allowed;
+per-guide PDF generator scripts are not. Use the shared `fig`, `table`,
 `math` and other semantic blocks instead of exchanging arbitrary chapter HTML.
 
 ### Labels that cannot overlap
@@ -161,11 +136,11 @@ redraw.
 
 ## Delegate chapter work
 
-Use subagents for multiple requested guides, and for a multi-chapter PaperX guide
+Use subagents for multiple requested guides, and for a multi-chapter guide
 even when the output is one PDF. A single chapter does not need artificial splits.
 
 1. The main agent inventories the source and defines scope or quick selection,
-   chapter boundaries, terminology, figure conventions, theme and mode.
+   chapter boundaries, terminology, figure conventions and mode.
 2. Assign one substantial chapter or two short related chapters per worker. Give
    each worker exclusive ownership of its chapter YAML, assets and coverage record.
    Tell workers they share the workspace and must not overwrite other chapters or
@@ -193,14 +168,14 @@ They are building blocks, not separate guide modes.
 
 ```bash
 python build.py --example guide.yaml
-python build.py guide.yaml --theme paperx --mode full
+python build.py guide.yaml --mode full
 ```
 
 For chapter workers, put the chapter paths in a manifest and assemble first:
 
 ```bash
 python assemble.py manifest.yaml -o guide.yaml
-python build.py guide.yaml --theme paperx --mode quick
+python build.py guide.yaml --mode quick
 ```
 
 Write prose that carries a definition, condition, distinction or explanation;
@@ -226,19 +201,17 @@ hand-edit generated HTML/CSS. Retain delivery checks and visually inspect render
 pages, including chapter transitions, equations, tables, code and figures.
 
 - Contents links and printed page numbers reach the right topics; contents is the
-  first material in every theme.
+  first material in the guide.
 - Full covers the requested essentials concisely; quick states an honest selection
   and carries no false completeness or exam-likelihood claims.
-- Figures follow the selected theme's policy, preserve their technical meaning,
-  and have readable labels. The figure check reports no errors or warnings, the
-  contact sheet was viewed, and there is no clipping, overflow, raw markup or
-  missing asset.
+- Figures preserve their technical meaning and have readable labels. The figure
+  check reports no errors or warnings, the contact sheet was viewed, and there is
+  no clipping, overflow, raw markup or missing asset.
 - Topic headings stay with their content; long blocks flow without large avoidable
   gaps. Naturally short contents and final pages are acceptable.
 - Each logical table has one header per page. Keep all rows in one `table` block
   and let the renderer repeat the header when the table continues on a new page.
-- Paper/Obsidian retain their style. PaperX retains its academic palette and thicker
-  2pt left rules without generic semantic labels printed above each block.
+- The pdfcn theme's type scale, blue topic numbers and gray heading bands are intact.
 - No obsolete guide-type, question-bank, exam-frame or preliminary-page machinery
   appears in the PDF. Genuine content-specific note titles remain allowed.
 

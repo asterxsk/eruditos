@@ -30,7 +30,7 @@ Two skills that share the same subject: turning source material into durable lea
 
 | Skill | Role |
 |---|---|
-| **study-guide** | Turns source material into a PDF reference in Paper, PaperX, or Obsidian. Full gives concise textbook-style topic answers; quick selects the crux for revision. |
+| **study-guide** | Turns source material into a pdfcn PDF reference. Full gives concise textbook-style topic answers; quick selects the crux for revision. |
 | **professor** | Teaches interactively in chat, drilling the hardest questions from the learner's own material, and keeps a persistent Markdown progress tracker across compaction and new sessions. |
 | **assign-to-ai** | Completes a written assignment in the learner's own Word document: writes the code, runs it in the app they name, screenshots the run, crops to the output, and pastes each answer in under `Code:` and `Output:` headings. |
 
@@ -41,17 +41,17 @@ They complement each other. `study-guide` produces a document to revise from; `p
 A standalone reference builder. The agent harvests the source material (`.pptx`, `.docx`, `.pdf`, images, pasted text), then writes **one YAML content file** and calls the tool:
 
 ```bash
-python study-guide/build.py guide.yaml --theme paperx --mode quick
+python study-guide/build.py guide.yaml --mode quick
 ```
 
 `build.py` owns theme assets, semantic blocks, LaTeX-to-SVG maths, global contents,
 the WeasyPrint render and delivery checks. `CONTENT-FORMAT.md` documents the schema;
 `build.py --example guide.yaml` writes a sample. There are exactly two content modes:
 
-The skill first asks for missing theme and mode choices using the harness's
-built-in question tool. It then uses source already provided, or asks for source
-if none was supplied. Full is recommended for a proper, in-depth guide; Quick is
-for skimming, rapid recap and last-minute revision.
+The skill first asks for the mode using the harness's built-in question tool. It
+then uses source already provided, or asks for source if none was supplied. Full
+is recommended for a proper, in-depth guide; Quick is for skimming, rapid recap
+and last-minute revision.
 
 - **Full** gives concise textbook-style topic answers: definitions, important
   principles, conditions and formulas, with needed steps or examples and no filler.
@@ -61,28 +61,25 @@ for skimming, rapid recap and last-minute revision.
 
 Code, figures and algorithms appear where the source or concept needs them;
 there is no separate question-bank or function-inventory guide type.
-Choose **Paper**, **PaperX**, or **Obsidian** independently of content mode.
-Paper and Obsidian retain source diagram screenshots. PaperX uses compact white
-academic pages, serif body text, sans-serif headings, semantic colours, and stronger
-left vertical rules, without generic block labels. Every theme opens with contents,
-then topics, without covers, preliminary guides or exam frames.
-Agents redraw PaperX instructional figures as SVG. `build.py --figures` renders every
-figure at print size, reports label overlap, clipped text, unreadable type and lines
-crossing labels, and writes one contact sheet for a single eye pass. No author names,
-course codes, or source citations reach the finished guide.
+pdfcn is the single theme: light sans-serif pages, blue topic numbers on pale gray
+heading bands, plain prose and lightly shaded worked examples. Every guide opens
+with contents, then topics, without covers, preliminary guides or exam frames.
+`build.py --figures` renders every figure at print size, reports label overlap,
+clipped text, unreadable type and lines crossing labels, and writes one contact
+sheet for a single eye pass. No author names, course codes, or source citations
+reach the finished guide.
 
-For a multi-chapter PaperX guide, subagents draft one substantial chapter or two
+For a multi-chapter guide, subagents draft one substantial chapter or two
 short related chapters each, with separate YAML and figure assets. The main agent
 reviews their work, assembles the content, and renders one globally paginated PDF:
 
 ```bash
 python study-guide/assemble.py manifest.yaml -o guide.yaml
-python study-guide/build.py guide.yaml --theme paperx --mode full
+python study-guide/build.py guide.yaml --mode full
 ```
 
 See [the content format](study-guide/CONTENT-FORMAT.md) for the manifest and block
-schema, and [the PaperX workflow](study-guide/references/paperx.md) for figure and
-chapter requirements.
+schema.
 
 ### professor
 
@@ -119,10 +116,9 @@ study-guide/
 ├── CONTENT-FORMAT.md   the content-file schema build.py accepts
 ├── build.py            content file in, checked PDF out
 ├── assemble.py         chapter files to one canonical content file
-├── references/         PaperX chapter and figure workflow
 ├── AGENTS.md           notes for agents working on the skill
 ├── docs/
-├── picker/             theme picker: base.css, theme.py, presets, index.html
+├── picker/             base.css, theme.py, presets/pdfcn.json
 └── ...
 professor/
 ├── SKILL.md

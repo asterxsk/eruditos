@@ -1,20 +1,19 @@
 # Content format
 
-One YAML or JSON file is the input to `build.py`. Theme controls appearance; mode
-controls what the agent writes. Every theme opens with contents, followed by topics.
+One YAML or JSON file is the input to `build.py`. Mode controls what the agent
+writes; the pdfcn theme controls appearance. Every guide opens with contents,
+followed by topics.
 
 ```bash
 python build.py --example guide.yaml
-python build.py guide.yaml --theme paperx --mode full
+python build.py guide.yaml --mode full
 ```
 
-CLI settings override the file. Renderer fallbacks are `theme: paper` and
-`mode: full`; these are not permission to skip the skill's opening questions.
-Collect missing theme/mode choices with the harness's built-in question tool,
+CLI settings override the file. Renderer fallbacks are `mode: full`; the theme is
+fixed to pdfcn. Collect a missing mode with the harness's built-in question tool,
 recommend Full for an in-depth guide, then use the supplied source or request it
-if absent. Quick is for skimming and last-minute revision.
-The themes are `paper`, `paperx`, `obsidian`, and `pdfcn`; the only modes are `full`,
-`quick`. Output is `<content-stem>.pdf` unless `-o` supplies a path.
+if absent. Quick is for skimming and last-minute revision. The only modes are
+`full`, `quick`. Output is `<content-stem>.pdf` unless `-o` supplies a path.
 
 Full contains concise textbook-style topic answers covering the requested
 essentials. Quick is a deliberately selective crux for revision, not the same
@@ -26,7 +25,6 @@ decide which source topics are important or make completeness claims.
 ```yaml
 meta:
   title: Demand and Supply
-theme: paperx
 mode: full
 sections:
   - title: Demand
@@ -56,7 +54,7 @@ create a cover. Do not encode preliminary guides or checklists as extra sections
 ## Content primitives
 
 Each item is a single-key mapping; a bare string is shorthand for `p:`. The same
-primitives are available in both modes and all themes.
+primitives are available in both modes.
 
 | Key | Shape | Purpose |
 |---|---|---|
@@ -78,7 +76,7 @@ primitives are available in both modes and all themes.
 omit either when unused. Quick may use these or `pts` to carry selected key points.
 Do not automatically add paragraphs, function listings or complexity fields to
 fill a template. For `note`, `tip` and `work`, use a genuine content-specific title
-when useful. Generic semantic headings are not printed in PaperX.
+when useful. Generic semantic headings are not printed.
 
 For `pdfcn`, use `h3` for a specific explanation or a worked example's setup,
 `p` for short paragraphs, and `work` for the calculation itself. Existing
@@ -155,26 +153,20 @@ Validate runnable examples in the available runtime and report verification limi
 `file` resolves from the content file's directory. The renderer copies assets with
 collision-safe names, so different chapters can use different images with the
 same basename. `alt` defaults to the caption. `width` is a percentage or millimetre
-length such as `100%`, `75%`, or `140mm`. PaperX defaults to `100%`; Paper and
-Obsidian retain natural sizing constrained to the text column when width is
-omitted. Size figures for legibility, not just to fit them onto a page.
+length such as `100%`, `75%`, or `140mm`. Without `width`, figures keep their
+natural sizing constrained to the text column. Size figures for legibility, not
+just to fit them onto a page.
 
 For a detailed portrait diagram, `fig.max_height: 180mm` overrides the default
 94mm height cap without changing its aspect ratio. Use a positive millimetre
 length up to 230mm; leave room for the caption. Split combined diagrams into
 separate figures when that makes their source labels easier to read.
 
-Paper and Obsidian keep in-scope source diagram screenshots and their original
-backgrounds/colours. PaperX redraws instructional figures, preferably as static,
-self-contained SVG with explicit dimensions and viewBox. Preserve source labels,
-values, axes, units, shapes, relative layout and connections. Follow the source
-geometry and timing-waveform verification rules in [references/paperx.md](references/paperx.md).
-Figure-generation code is allowed; custom
+Existing SVG and raster diagrams keep their content, colours, labels, and
+proportions intact. Preserve source labels, values, axes, units, shapes, relative
+layout and connections. Figure-generation code is allowed; custom
 per-guide PDF renderers and arbitrary chapter HTML are not the content interface.
-Do not rely on remote assets or browser JavaScript. Label schematic figures where
-appropriate and never invent empirical data. A photo or other intrinsically
-visual evidence can keep its source image when redrawing would change its meaning;
-record that exception internally.
+Do not rely on remote assets or browser JavaScript. Never invent empirical data.
 
 ### Draw figures so labels cannot collide
 
@@ -210,7 +202,7 @@ so a redraw cannot skip it.
 
 ## Chapter assembly
 
-For multi-chapter PaperX, chapter workers write separate files with `sections: [...]`.
+For a multi-chapter guide, chapter workers write separate files with `sections: [...]`.
 Their figure/code paths are relative to their own chapter file. The main agent
 defines global settings and order in a manifest:
 
@@ -218,7 +210,6 @@ defines global settings and order in a manifest:
 # manifest.yaml
 meta:
   title: Economics and Management
-theme: paperx
 mode: quick
 chapters:
   - chapters/economics/chapter.yaml
@@ -227,7 +218,7 @@ chapters:
 
 ```bash
 python assemble.py manifest.yaml -o guide.yaml
-python build.py guide.yaml --theme paperx --mode quick
+python build.py guide.yaml --mode quick
 ```
 
 Chapter paths resolve from the manifest. The assembler preserves their order and

@@ -1,6 +1,6 @@
 """Generate the shared theme.css and the grain raster from a resolved design config.
 
-Consumed by both the picker's browser preview and the WeasyPrint PDF build.
+Consumed by the WeasyPrint PDF build.
 
 WeasyPrint 70.0 constraints enforced here (see .scratch/picker/research/weasyprint-css-support.md):
   - no comma inside a var() fallback (truncated silently)
@@ -28,7 +28,7 @@ HERE = Path(__file__).resolve().parent
 PRESETS = HERE / "presets"
 FONTS = HERE / "fonts"
 BASE_CSS = HERE / "base.css"
-PRESET_NAMES = ("paper", "paperx", "obsidian", "pdfcn")
+PRESET_NAMES = ("pdfcn",)
 SF_PRO = "SF Pro Display"
 
 # ---- bundled font manifest: role-appropriate weights, per the vendored files ----
@@ -91,7 +91,7 @@ def resolve_config(per_guide: dict | None = None, repo_default: dict | None = No
         if layer and layer.get("basedOn"):
             name = layer["basedOn"]
             break
-    name = name or "paper"
+    name = name or "pdfcn"
     preset_file = PRESETS / f"{name}.json"
     if preset_file.exists():
         chosen = json.loads(preset_file.read_text(encoding="utf-8"))
@@ -234,7 +234,7 @@ def _font_faces(cfg: dict) -> str:
                 f' src: url("fonts/{filename}") format("woff2");'
                 f" font-weight: {weight}; font-style: normal; font-display: swap; }}"
             )
-    # Paper/Obsidian labels and PaperX serif emphasis use the actual serif italic.
+    # Serif labels use the actual serif italic.
     # Never register that serif file under a sans family: Pango can conflate them.
     label_fam = (((cfg.get("fonts") or {}).get("label") or {}).get("family")
                  or "Guide Serif")
@@ -324,8 +324,6 @@ def _gradient_layers(t: dict) -> str:
 
 
 def page_geometry(cfg: dict) -> dict:
-    if cfg.get("name") == "paperx":
-        return dict(PAGE, top=15.0, right=14.0, bottom=16.0, left=14.0)
     if cfg.get("name") == "pdfcn":
         return dict(PAGE, top=15.0, right=16.6, bottom=18.0, left=16.6)
     return dict(PAGE)
@@ -399,9 +397,6 @@ def emit_css(cfg: dict, theme_name: str, base_css: str | None = None) -> str:
         "@page {\n" + page_bg + "}",
         (base_css or "").strip(),
     ]
-    if cfg.get("name") == "paperx":
-        parts.append('@page { @bottom-left { content: "Study guide"; font-family: "Guide Sans"; font-size: 6.3pt; color: #555; }'
-                     ' @bottom-right { content: counter(page) " / " counter(pages); font-family: "Guide Sans"; font-size: 6.3pt; color: #555; } }')
     if cfg.get("name") == "pdfcn":
         footer = f"font-family: {body}; font-size: 9pt; color: {theme['dim']};"
         parts.append('@page { @bottom-left { content: "Study guide"; ' + footer
@@ -434,7 +429,7 @@ def _copy_fonts(cfg: dict, out_dir: Path) -> list[str]:
             if not target.exists() or target.read_bytes() != src.read_bytes():
                 shutil.copyfile(src, target)
             copied.append(f"fonts/{filename}")
-    # the label italic is not in any manifest dict, so copy it explicitly
+    # The label italic is not in any manifest dict, so copy it explicitly
     label_fam = (((cfg.get("fonts") or {}).get("label") or {}).get("family")
                  or "Guide Serif")
     if label_fam == "Guide Serif" or any(

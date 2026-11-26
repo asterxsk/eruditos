@@ -4,7 +4,7 @@ The agent writes one YAML (or JSON) content file. This tool owns everything
 else: the theme assets, every block renderer, the maths, the contents page, the
 PDF, and the delivery checks. There is no per-guide Python to write.
 
-    python build.py guide.yaml --theme paper --mode quick
+    python build.py guide.yaml --mode quick
 
 Content file shape: see CONTENT-FORMAT.md next to this file, or run
 `python build.py --example` to print a working sample.
@@ -30,7 +30,6 @@ sys.path.insert(0, str(PICKER))
 
 import theme as themes  # noqa: E402  (needs PICKER on sys.path)
 
-THEMES = themes.PRESET_NAMES
 MODES = ("full", "quick")
 BLOCKS = {"h2", "h3", "p", "pts", "math", "fig", "table", "note", "tip",
           "theory", "algo", "work", "code"}
@@ -415,7 +414,7 @@ def copy_figure(source: Path, dest: Path) -> None:
     shutil.copyfile(source, dest / figure_name(source))
 
 
-def render_block(item, math: Math, base: Path, paperx: bool = False) -> tuple[str, str]:
+def render_block(item, math: Math, base: Path) -> tuple[str, str]:
     """Return (block_name, html) for one content item."""
     if isinstance(item, str):
         return "p", f"<p>{inline(item, math)}</p>"
@@ -547,19 +546,17 @@ def contents_html(sections: list[dict], meta: dict, math: Math, *, show_title: b
     return '<section class="contents">' + heading + ''.join(rows) + '</section>'
 
 
-def unit_html(sec: dict, i: int, math: Math, base: Path, paperx: bool = False) -> str:
+def unit_html(sec: dict, i: int, math: Math, base: Path) -> str:
     num = html.escape(str(sec.get("num") or f"{i:02d}"))
     title = html.escape(str(sec.get("title") or ""))
     parts = []
     topic = 0
     for item in sec.get("items") or []:
-        kind, rendered = render_block(item, math, base, paperx)
+        kind, rendered = render_block(item, math, base)
         if kind == "h2":
             topic += 1
             rendered = (f'<h2 class="sec" id="u{num}-t{topic}">'
                         f'<span class="topic-num">{i}.{topic}</span> {inline(item["h2"], math)}</h2>')
-        elif paperx and kind in {"theory", "p", "pts", "fig", "math", "table", "note", "tip"}:
-            rendered = f'<div class="px-block px-{kind}">{rendered}</div>'
         parts.append(rendered)
     return (f'<section class="unit" id="u{num}"><div class="unit-head">'
             f'<h1>{title}</h1></div>' + ''.join(parts) + '</section>')
@@ -575,7 +572,6 @@ def main(argv=None) -> int:
         description="Build a print-ready study-guide PDF from one content file.")
     parser.add_argument("content", type=Path, nargs="?",
                         help="content file (.yaml, .yml or .json)")
-    parser.add_argument("--theme", choices=THEMES, help="preset theme")
     parser.add_argument("--mode", choices=MODES,
                         help="full: concise study guide; quick: selective revision essentials")
     parser.add_argument("-o", "--out", type=Path, help="output PDF (default: <content>.pdf)")
@@ -639,11 +635,10 @@ def main(argv=None) -> int:
     if "type" in content or "depth" in content:
         raise SystemExit("Guide types and depth were removed. Delete type/depth and use mode: full or mode: quick.")
 
-    theme_name = setting(content, args.theme, "theme", "paper")
+    theme_name = "pdfcn"
     guide_mode = str(setting(content, args.mode, "mode", "full")).lower()
-    for name, value, allowed in (("theme", theme_name, THEMES), ("mode", guide_mode, MODES)):
-        if value not in allowed:
-            raise SystemExit(f"{name} {value!r} is not one of {', '.join(allowed)}")
+    if guide_mode not in MODES:
+        raise SystemExit(f"mode {guide_mode!r} is not one of {', '.join(MODES)}")
 
     sections = content["sections"]
     if not isinstance(sections, list):
@@ -687,7 +682,7 @@ def main(argv=None) -> int:
     themes.build(cfg, work)
     appearance = "light" if "light" in (cfg.get("themes") or []) and "dark" not in (cfg.get("themes") or []) else "dark"
     text_colour = cfg[appearance]["text"]
-    math = Math(text_colour, display_size=14.0 if theme_name in {"paperx", "pdfcn"} else 11.0)
+    math = Math(text_colour, display_size=14.0)
 
     # figures are copied in so the build dir is self-contained and base_url works
     figs = work / "figs"
@@ -703,9 +698,8 @@ def main(argv=None) -> int:
                 figs.mkdir(exist_ok=True)
                 copy_figure(base / src, figs)
 
-    paperx = theme_name == "paperx"
-    body = [contents_html(sections, meta, math, show_title=theme_name == "pdfcn")]
-    body += [unit_html(sec, i, math, base, paperx) for i, sec in enumerate(sections, 1)]
+    body = [contents_html(sections, meta, math, show_title=True)]
+    body += [unit_html(sec, i, math, base) for i, sec in enumerate(sections, 1)]
 
     document = (
         '<!DOCTYPE html>\n<html lang="en">\n<head>\n<meta charset="utf-8">\n'
@@ -1238,8 +1232,8 @@ def run_checks(pdf: Path, geometry: dict | None = None, front_pages: int = 1) ->
         # content-free bands: the top margin, and the bottom margin left of
         # the page number
         top_rows = (4, max(5, top - 8))
-        # Stay immediately below the content box: PaperX has a running title
-        # farther down in the left footer, which is ink rather than a seam.
+        # Stay immediately below the content box: the footer prints a running
+        # title farther down in the left footer, which is ink rather than a seam.
         bottom_rows = (bottom + 2, min(bottom + 6, h - 4))
         left_cols = (4, max(5, band - 8))
         right_cols = (w - band + 8, w - 4)
@@ -1298,10 +1292,9 @@ def run_checks(pdf: Path, geometry: dict | None = None, front_pages: int = 1) ->
 
 
 EXAMPLE = r"""# Author the content for the chosen mode before rendering.
-#   python build.py guide.yaml --theme paperx --mode full
+#   python build.py guide.yaml --mode full
 meta:
   title: Core Concepts
-theme: paperx
 mode: full
 sections:
   - title: Demand
