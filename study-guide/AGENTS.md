@@ -20,13 +20,13 @@ Wayfinder maps live at `.scratch/<effort>/map.md` with child tickets in
 
 ## The build tool
 
-`build.py` is the product, not a helper. A guide is a YAML content file plus
-`--mode`; the tool renders it and checks the PDF. `--figures` is the
+`build.py` is the product, not a helper. A guide is a YAML content file with
+no mode setting; the tool renders it and checks the PDF. `--figures` is the
 figure pass: it renders every SVG at print size in the same engine, reports
 label overlap, clipped text, unreadable type and lines crossing labels, and
-writes a contact sheet PNG for the eye check. Mode is full (concise textbook-style
-topic answers) or quick (a selective revision crux); pdfcn is the only theme.
-No guide types or separate depth setting remain. Anything
+writes a contact sheet PNG for the eye check. Guides always use full-context,
+concise textbook-style topic explanations; pdfcn is the only theme.
+No modes, guide types or separate depth setting remain. Anything
 a guide needs belongs in `build.py` or `base.css`, and anything a content author needs
 to know belongs in `CONTENT-FORMAT.md`. Do not reintroduce per-guide generator
 scripts: if a block is rendered differently for one guide, that is a missing option
@@ -48,5 +48,7 @@ band, plain prose and lightly shaded worked examples. It retains supplied artwor
 
 `assemble.py` combines ordered worker chapter YAML files into the one canonical
 input consumed by `build.py`. Chapter workers own their content/assets/coverage;
-the main agent owns shared layout and final compilation. Figure-generation code
+the main agent owns shared layout and final compilation. Multiple source files or
+chapters use subagents and produce one combined guide unless the user explicitly
+requests a different grouping. Figure-generation code
 is allowed, but per-guide PDF generator scripts remain prohibited.

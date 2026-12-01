@@ -36,10 +36,8 @@ def resolve_files(value, base: Path):
 
 def assemble(manifest: Path) -> dict:
     root = read_mapping(manifest)
-    if "type" in root or "depth" in root:
-        raise ValueError("Delete type/depth; use mode: full or mode: quick")
-    if root.get("mode", "full") not in ("full", "quick"):
-        raise ValueError("mode must be full or quick")
+    if any(key in root for key in ("mode", "type", "depth")):
+        raise ValueError("Guide modes, types and depth were removed. Delete mode/type/depth; write full-context topic content.")
     paths = root.pop("chapters", None)
     if "sections" in root or not isinstance(paths, list) or not paths:
         raise ValueError("Manifest needs a non-empty chapters list and no sections")

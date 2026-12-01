@@ -1,35 +1,33 @@
 # Content format
 
-One YAML or JSON file is the input to `build.py`. Mode controls what the agent
-writes; the pdfcn theme controls appearance. Every guide opens with contents,
-followed by topics.
+One YAML or JSON file is the input to `build.py`. The agent writes full-context
+topic explanations; the pdfcn theme controls appearance. Every guide opens with
+contents, followed by topics.
 
 ```bash
 python build.py --example work/guide.yaml
-python build.py work/guide.yaml --mode full
+python build.py work/guide.yaml
 ```
 
-CLI settings override the file. Renderer fallbacks are `mode: full`; the theme is
-fixed to pdfcn. Collect a missing mode with the harness's built-in question tool,
-recommend Full for an in-depth guide, then use the supplied source or request it
-if absent. Quick is for skimming and last-minute revision. The only modes are
-`full`, `quick`. Output is `<content-stem>.pdf` beside the content file, with
+There is no mode or theme selection. Given source files, begin work and combine
+all supplied material into one comprehensive guide unless the user explicitly
+requests a different scope or grouping. Ask for source only if none was supplied.
+Output is `<content-stem>.pdf` beside the content file, with
 intermediate files in `<content-stem>.build/`, unless `-o` supplies a path. Keep
 the content file, assets, build directory and PDF inside one `work/` folder in
 the current working directory; only the verified final PDF is moved out to that
 directory.
 
-Full contains concise textbook-style topic answers covering the requested
-essentials. Quick is a deliberately selective crux for revision, not the same
-coverage compressed. Selection is an authoring decision; the renderer does not
-decide which source topics are important or make completeness claims.
+Write concise textbook-style topic answers with the definitions, principles,
+conditions, formulas, steps and examples needed to understand the supplied
+material. Coverage is an authoring responsibility; the renderer does not decide
+which source topics to include or establish completeness.
 
 ## A practical guide file
 
 ```yaml
 meta:
   title: Demand and Supply
-mode: full
 sections:
   - title: Demand
     items:
@@ -57,8 +55,7 @@ create a cover. Do not encode preliminary guides or checklists as extra sections
 
 ## Content primitives
 
-Each item is a single-key mapping; a bare string is shorthand for `p:`. The same
-primitives are available in both modes.
+Each item is a single-key mapping; a bare string is shorthand for `p:`.
 
 | Key | Shape | Purpose |
 |---|---|---|
@@ -77,7 +74,7 @@ primitives are available in both modes.
 | `algo` | `{title: "...", steps: [...]}` | meaningful ordered algorithm steps |
 
 `theory.paragraphs` and `theory.points` are lists of strings, not nested blocks;
-omit either when unused. Quick may use these or `pts` to carry selected key points.
+omit either when unused. Use `pts` for concise supporting points.
 Do not automatically add paragraphs, function listings or complexity fields to
 fill a template. For `note`, `tip` and `work`, use a genuine content-specific title
 when useful. Generic semantic headings are not printed.
@@ -123,9 +120,9 @@ are preserved rather than interpreted as YAML escape sequences:
 ### Code and algorithms
 
 Code appears when the source contains it or the concept needs it. The same block
-can carry a complete program in full mode or a concise, accurate snippet in quick
-mode; mode does not automatically strip code. `file` resolves from the content
-file's directory, with its `code/` directory as a fallback. Missing files are errors.
+can carry a complete program or a concise, accurate snippet as needed to explain
+the topic. `file` resolves from the content file's directory, with its `code/`
+directory as a fallback. Missing files are errors.
 
 ```yaml
 - code:
@@ -212,15 +209,27 @@ so a redraw cannot skip it.
 
 ## Chapter assembly
 
-For a multi-chapter guide, chapter workers write separate files with `sections: [...]`
-under `work/`. Their figure/code paths are relative to their own chapter file. The
-main agent defines global settings and order in a manifest:
+For multiple source files or a multi-chapter guide, chapter workers write separate
+files with `sections: [...]` under `work/`. Their figure/code paths are relative
+to their own chapter file. The
+main agent defines the title and order in a manifest. Worker files are internal
+fragments; the default deliverable is one combined PDF. Separate chapter PDFs or
+mixed grouping require an explicit user request.
+
+```yaml
+# work/chapters/economics/chapter.yaml
+sections:
+  - title: Demand
+    items:
+      - p: "Demand describes quantities consumers are willing and able to buy at different prices."
+```
+
+The manifest:
 
 ```yaml
 # work/manifest.yaml
 meta:
   title: Economics and Management
-mode: quick
 chapters:
   - chapters/economics/chapter.yaml
   - chapters/management/chapter.yaml
@@ -228,20 +237,22 @@ chapters:
 
 ```bash
 python assemble.py work/manifest.yaml -o work/guide.yaml
-python build.py work/guide.yaml --mode quick
+python build.py work/guide.yaml
 ```
 
 Chapter paths resolve from the manifest. The assembler preserves their order and
 writes one canonical YAML file with absolute figure/code references. Keep assets
 available until rendering; assembled YAML is not an asset archive. The main agent
-reviews chapter content and selection/coverage before assembly, then checks the
-global contents, numbering, pagination and figures in the final PDF. Workers do
+reviews chapter content and coverage across all sources before assembly, then
+checks the global contents, numbering, pagination and figures in the final PDF. Workers do
 not produce final PDFs or contents tables.
 
 ## Migration
 
-Old top-level `type` and `depth` settings and their `--type`/`--depth` flags are
-rejected. Choose `mode: full` or `mode: quick` and rewrite content accordingly.
+Old top-level `mode`, `type` and `depth` settings and their
+`--mode`/`--type`/`--depth` flags are rejected. Delete these settings from content
+files and manifests, remove the flags from build commands, and ensure the content
+covers the supplied material within the user's requested scope.
 There are no hidden guide-type aliases. Removed `qa`, `qna`, `question`, `answer`,
 `fn`, `function`, `explain`, and `exam` blocks must become topic prose, pointers,
 figures, tables or code where needed. Do not preserve question/answer labels,
@@ -253,8 +264,8 @@ Build diagnostics check sparse pages, margin seams, leaked markup and bundled
 fonts. Review warnings rather than bypassing them. Visually inspect the rendered
 PDF for correct contents destinations, readable formulas/figures, missing assets,
 clipped tables or code, orphaned headings and avoidable empty areas. Contents and
-the final page can naturally be short. Neither mode nor a successful render
-establishes source accuracy or coverage; those remain authoring checks.
+the final page can naturally be short. A successful render does not establish
+source accuracy or coverage; those remain authoring checks.
 
 
 ### Formula and symbol glossary

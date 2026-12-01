@@ -26,7 +26,6 @@ class PdfcnThemeTests(unittest.TestCase):
             source.write_text(json.dumps({
                 "meta": {"title": "Memory systems"},
                 "theme": "pdfcn",
-                "mode": "full",
                 "sections": [{
                     "title": "Cache",
                     "items": [

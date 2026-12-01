@@ -4,7 +4,7 @@ The agent writes one YAML (or JSON) content file. This tool owns everything
 else: the theme assets, every block renderer, the maths, the contents page, the
 PDF, and the delivery checks. There is no per-guide Python to write.
 
-    python build.py guide.yaml --mode quick
+    python build.py guide.yaml
 
 Content file shape: see CONTENT-FORMAT.md next to this file, or run
 `python build.py --example` to print a working sample.
@@ -29,12 +29,10 @@ sys.path.insert(0, str(HERE))
 
 import theme as themes  # noqa: E402  (needs HERE on sys.path)
 
-MODES = ("full", "quick")
 BLOCKS = {"h2", "h3", "p", "pts", "math", "fig", "table", "note", "tip",
           "theory", "algo", "work", "code"}
 
 MAX_CODE_LINE = 105       # 7.5pt DejaVu Mono in 180mm of text column
-QUICK_PARA_LIMIT = 420    # a quick-mode paragraph longer than this is prose
 
 
 # --------------------------------------------------------------------------- #
@@ -64,13 +62,6 @@ def load_content(path: Path) -> dict:
     if not isinstance(data, dict) or "sections" not in data:
         raise SystemExit(f"{path.name}: expected a mapping with a 'sections' list")
     return data
-
-
-def setting(content: dict, cli_value, key: str, default=None):
-    """CLI wins, then the content file, then the default."""
-    if cli_value not in (None, ""):
-        return cli_value
-    return content.get(key, default)
 
 
 # --------------------------------------------------------------------------- #
@@ -599,8 +590,6 @@ def main(argv=None) -> int:
         description="Build a print-ready study-guide PDF from one content file.")
     parser.add_argument("content", type=Path, nargs="?",
                         help="content file (.yaml, .yml or .json)")
-    parser.add_argument("--mode", choices=MODES,
-                        help="full: concise study guide; quick: selective revision essentials")
     parser.add_argument("-o", "--out", type=Path, help="output PDF (default: <content>.pdf)")
     parser.add_argument("--work", type=Path, help="build directory (default: <out>.build)")
     parser.add_argument("--keep", action="store_true", help="keep the build directory")
@@ -659,13 +648,10 @@ def main(argv=None) -> int:
     content = load_content(content_path)
     meta = content.get("meta") or {}
 
-    if "type" in content or "depth" in content:
-        raise SystemExit("Guide types and depth were removed. Delete type/depth and use mode: full or mode: quick.")
+    if any(key in content for key in ("mode", "type", "depth")):
+        raise SystemExit("Guide modes, types and depth were removed. Delete mode/type/depth; write full-context topic content.")
 
     theme_name = "pdfcn"
-    guide_mode = str(setting(content, args.mode, "mode", "full")).lower()
-    if guide_mode not in MODES:
-        raise SystemExit(f"mode {guide_mode!r} is not one of {', '.join(MODES)}")
 
     sections = content["sections"]
     if not isinstance(sections, list):
@@ -679,7 +665,7 @@ def main(argv=None) -> int:
             raise SystemExit(f"duplicate section number {section_id!r}; omit num for global numbering")
         section_ids.add(section_id)
 
-    # Validate content primitives; both modes support source-appropriate code and figures.
+    # Validate content primitives, including source-appropriate code and figures.
     for si, sec in enumerate(sections, 1):
         items = sec.get("items") or []
         if not isinstance(items, list):
@@ -694,10 +680,6 @@ def main(argv=None) -> int:
                 raise SystemExit(f"section {si}: each item must be a string or single-key mapping")
             if kind not in BLOCKS:
                 raise SystemExit(f"section {si}: unsupported block {kind!r}; use topic prose, points, code, formulas or figures")
-            if guide_mode == "quick" and kind in ("p", "theory"):
-                paragraphs = val.get("paragraphs", []) if kind == "theory" and isinstance(val, dict) else [val]
-                if any(len(str(paragraph)) > QUICK_PARA_LIMIT for paragraph in paragraphs):
-                    print(f"warning: section {si}: quick mode should contain selective revision cues, not long prose", file=sys.stderr)
 
     # ---- assets ------------------------------------------------------------
     out_pdf = (args.out or content_path.with_suffix(".pdf")).resolve()
@@ -742,7 +724,7 @@ def main(argv=None) -> int:
     pages = _page_count(out_pdf)
     items = sum(len(sec.get("items") or []) for sec in sections)
     print(f"{out_pdf.name}: {pages} pages · {len(sections)} sections · {items} items · "
-          f"{theme_name} · {guide_mode}")
+          f"{theme_name}")
 
     checks_ok = True
     if not args.no_check:
@@ -1314,11 +1296,10 @@ def run_checks(pdf: Path, geometry: dict | None = None, front_pages: int = 1) ->
     return ok
 
 
-EXAMPLE = r"""# Author the content for the chosen mode before rendering.
-#   python build.py guide.yaml --mode full
+EXAMPLE = r"""# Author full-context topic content before rendering.
+#   python build.py guide.yaml
 meta:
   title: Core Concepts
-mode: full
 sections:
   - title: Demand
     items:

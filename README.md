@@ -30,7 +30,7 @@ Two skills that share the same subject: turning source material into durable lea
 
 | Skill | Role |
 |---|---|
-| **study-guide** | Turns source material into a pdfcn PDF reference. Full gives concise textbook-style topic answers; quick selects the crux for revision. |
+| **study-guide** | Combines supplied material into one comprehensive pdfcn PDF reference, with concise textbook-style topic explanations. |
 | **professor** | Teaches interactively in chat, drilling the hardest questions from the learner's own material, and keeps a persistent Markdown progress tracker across compaction and new sessions. |
 | **assign-to-ai** | Completes a written assignment in the learner's own Word document: writes the code, runs it in the app they name, screenshots the run, crops to the output, and pastes each answer in under `Code:` and `Output:` headings. |
 
@@ -41,23 +41,20 @@ They complement each other. `study-guide` produces a document to revise from; `p
 A standalone reference builder. The agent harvests the source material (`.pptx`, `.docx`, `.pdf`, images, pasted text), then writes **one YAML content file** and calls the tool:
 
 ```bash
-python study-guide/build.py guide.yaml --mode quick
+python study-guide/build.py work/guide.yaml
 ```
 
 `build.py` owns theme assets, semantic blocks, LaTeX-to-SVG maths, global contents,
 the WeasyPrint render and delivery checks. `CONTENT-FORMAT.md` documents the schema;
-`build.py --example guide.yaml` writes a sample. There are exactly two content modes:
+`build.py --example work/guide.yaml` writes a sample.
 
-The skill first asks for the mode using the harness's built-in question tool. It
-then uses source already provided, or asks for source if none was supplied. Full
-is recommended for a proper, in-depth guide; Quick is for skimming, rapid recap
-and last-minute revision.
-
-- **Full** gives concise textbook-style topic answers: definitions, important
-  principles, conditions and formulas, with needed steps or examples and no filler.
-- **Quick** deliberately selects high-priority key points, formulas and cues for
-  revision. It can omit minor topics; it is not full coverage compressed. Ask for
-  full explanations of weak topics later when needed.
+Invoke the skill and supply the files to begin. It always writes full-context
+explanations covering all supplied material: definitions, important principles,
+conditions and formulas, with needed steps or examples and no filler. There are
+no mode or theme questions. If no source was supplied, it asks for the material.
+The default output is one combined study guide. Explicit requests can change the
+scope or grouping, including separate chapter guides or one separate chapter and
+the rest combined.
 
 Code, figures and algorithms appear where the source or concept needs them;
 there is no separate question-bank or function-inventory guide type.
@@ -69,13 +66,14 @@ clipped text, unreadable type and lines crossing labels, and writes one contact
 sheet for a single eye pass. No author names, course codes, or source citations
 reach the finished guide.
 
-For a multi-chapter guide, subagents draft one substantial chapter or two
-short related chapters each, with separate YAML and figure assets. The main agent
-reviews their work, assembles the content, and renders one globally paginated PDF:
+For multiple source files or a multi-chapter guide, subagents draft one substantial
+chapter or two short related chapters each, with separate YAML and figure assets.
+The main agent reviews their work, assembles the content, and renders one globally
+paginated PDF:
 
 ```bash
-python study-guide/assemble.py manifest.yaml -o guide.yaml
-python study-guide/build.py guide.yaml --mode full
+python study-guide/assemble.py work/manifest.yaml -o work/guide.yaml
+python study-guide/build.py work/guide.yaml
 ```
 
 See [the content format](study-guide/CONTENT-FORMAT.md) for the manifest and block

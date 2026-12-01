@@ -1,13 +1,13 @@
 ---
 name: "study-guide"
-description: "Build PDF study guides from slides, textbook chapters, lab manuals, code, and notes. Full gives concise textbook-style topic answers; quick selects the crux for revision."
+description: "Build one comprehensive PDF study guide from supplied slides, textbook chapters, lab manuals, code, and notes, using subagents for multiple files or chapters."
 ---
 
 # Study Guide
 
-Turn the learner's material into a standalone PDF reference. There is one
-appearance, the pdfcn theme, so the only choice is **mode**. The guide opens with
-a contents table, followed directly by topics. The shared renderer owns layout,
+Turn all supplied material into one standalone PDF reference with full-context
+coverage and the pdfcn theme. There are no mode or theme choices. The guide opens
+with a contents table, followed directly by topics. The shared renderer owns layout,
 mathematics, numbering and PDF checks; the agent writes content and figure assets.
 
 ## One `work/` folder
@@ -20,7 +20,7 @@ creating a second workspace folder.
 
 ```bash
 mkdir -p work/assets
-python build.py work/guide.yaml --mode full    # -> work/guide.pdf, work/guide.build/
+python build.py work/guide.yaml    # -> work/guide.pdf, work/guide.build/
 ```
 
 `build.py` writes the PDF beside its content file and the build directory beside
@@ -33,38 +33,27 @@ behind.
 mv work/guide.pdf "Demand and Supply - Study Guide.pdf"
 ```
 
-## Start with the harness's question tool
+## Start from the supplied material
 
-Before drafting or rendering, collect the user's mode through the harness's
-built-in question/input tool. Inspect the tools actually available and permitted
-in the current mode; do not guess a tool name or change modes. Reuse a choice
-explicitly supplied in the request or earlier in the conversation; do not ask
-the user to answer it again.
-
-- **Mode:** offer **Full (Recommended)** (`full`) and **Quick** (`quick`). Explain
-  the choice in the question: Full is recommended for a proper, in-depth study
-  guide with clear topic explanations and the important exam material. Quick is
-  only for skimming, rapid recap and last-minute revision: selected key points,
-  formulas and cues, with less explanation and potentially less coverage.
-  Recommend Full, but wait for the user's choice rather than silently selecting it.
-
-Do not ask about theme, board, question-bank, code-guide, marks-format or other
-removed settings. If a setting is unanswered, keep it pending; an asynchronous
-tool acknowledgement, preselected option or timeout is not an answer. If no
-built-in question tool is available and permitted, ask the same concise question
-in chat and explain that limitation once.
-
-The skill then uses the source already supplied in the conversation (attachments,
-pasted material, paths or links). Do not ask for it again. If no source was
-supplied, ask the user to attach, paste or identify the material, then wait for it
+Invoking this skill with files is enough: begin harvesting and produce one
+comprehensive guide covering all supplied material. Do not ask the user to choose
+a mode, theme, output grouping or confirm these defaults. Use source already
+supplied in the conversation (attachments, pasted material, paths or links);
+do not ask for it again. If no source was supplied, ask the user to attach, paste
+or identify the material, then wait for it
 before harvesting or drafting. Request attachments in ordinary chat when the
 harness's input tool accepts text only; do not pretend it can receive file
 uploads. Ask a later source-dependent clarification only when inspection reveals
 an ambiguity that materially blocks the guide.
 
-### Full
+Explicit user instructions override the default scope and output grouping. For
+example, make separate chapter PDFs when requested, or make a separate guide for
+one named chapter and combine the remaining material into one guide. Internal
+chapter delegation does not imply separate deliverables. Honour a requested
+subset or different treatment without introducing a mode selector.
 
-Recommended for a proper, in-depth guide rather than last-minute skimming.
+## Full-context content
+
 Write concise, textbook-style answers organised by topic. Cover the examinable
 essentials in the requested scope: the definition, important principles,
 conditions, formulas and units, plus the steps or examples needed to understand
@@ -85,21 +74,6 @@ Code, algorithms, equations, diagrams and worked examples belong naturally where
 the source contains them or the concept needs them. There is no separate code
 guide, question-bank mode, forced function inventory or mandatory complexity line.
 
-### Quick
-
-Use for skimming, rapid recap and last-minute revision, not as a replacement for
-the explanations in Full.
-Select the **crux for skim and revision**: high-priority key points, formulas,
-contrasts, memory cues and concise snippets. Quick is deliberately selective; it
-may omit minor topics and detail. It is not a promise to preserve the full guide's
-coverage in compressed wording. Choose priorities from the learner's goals and
-the source's emphasis, and keep an honest internal record of included/omitted
-topics. Do not invent exam probabilities or describe a selective guide as complete.
-
-The learner can later request full explanations of weak topics only. Do not expand
-every quick pointer into a full answer unless asked. Selected facts, formulas,
-figures and code remain technically accurate even when the scope is selective.
-
 ## Harvest and organise
 
 Read every relevant source element, including tables, slide text boxes, formulas
@@ -108,9 +82,11 @@ does not establish coverage. Preserve source order and meaning where they matter
 especially algorithm steps, code behaviour and definitions.
 
 Keep an inventory in `work/` mapping topics and figures to source locations and
-output sections. In full mode, use it to check the requested coverage. In quick
-mode, record the intentional selection. The PDF itself is source-neutral: no
-author/student details, course codes, copied experiment identifiers or source
+output sections. Check coverage across every supplied file, consolidate repeated
+explanations without losing distinct concepts or examples, and record any explicit
+scope exclusions or unreadable material. Do not silently omit topics for brevity.
+The PDF itself is source-neutral: no author/student details, course codes,
+copied experiment identifiers or source
 citations unless the learner explicitly asks for them. Its own chapter and topic
 numbers are navigation and are allowed.
 
@@ -159,11 +135,15 @@ redraw.
 
 ## Delegate chapter work
 
-Use subagents for multiple requested guides, and for a multi-chapter guide
-even when the output is one PDF. A single chapter does not need artificial splits.
+Use subagents whenever multiple source files are supplied, for a multi-chapter
+guide, or for multiple explicitly requested guides. Group related files and
+overlapping material into coherent chapter assignments rather than making one
+guide per file. A single-file, single-chapter job does not need artificial splits.
 
-1. The main agent inventories the source and defines scope or quick selection,
-   chapter boundaries, terminology, figure conventions and mode.
+1. The main agent inventories every source and defines scope, chapter boundaries,
+   terminology, figure conventions and the requested deliverable grouping. Default
+   to one guide containing all material; give workers the relevant source locations
+   and enough surrounding context to preserve dependencies between chapters.
 2. Assign one substantial chapter or two short related chapters per worker. Give
    each worker exclusive ownership of its chapter YAML, assets and coverage record
    under `work/`. Tell workers they share the workspace, must keep every file they
@@ -173,15 +153,15 @@ even when the output is one PDF. A single chapter does not need artificial split
    Workers return content, figures, unresolved issues and relevant
    numerical/code validation; they do not make final contents or PDFs.
 3. Run workers in waves within available slots. Avoid nested guide/chapter fan-out.
-   The main agent checks accuracy, selection/coverage and figure fidelity, resolves
+   The main agent checks accuracy, coverage and figure fidelity, resolves
    overlaps and cross-references, then compiles one canonical YAML file per guide.
 4. Render and inspect the complete PDF, so contents, pagination and numbering are
    global. Run `python build.py work/guide.yaml --figures` once on the canonical
    guide and view the combined sheet; this is the only cross-chapter figure pass.
    Do not concatenate independently styled chapter PDFs.
 
-If delegation is unavailable, disclose the limitation and agree on a serial
-fallback; never claim subagents ran when they did not.
+If delegation is unavailable, disclose the limitation and continue the same
+chapter workflow serially; never claim subagents ran when they did not.
 
 ## Write, assemble and build
 
@@ -192,7 +172,7 @@ They are building blocks, not separate guide modes.
 
 ```bash
 python build.py --example work/guide.yaml
-python build.py work/guide.yaml --mode full
+python build.py work/guide.yaml
 ```
 
 For chapter workers, put the chapter paths in a manifest under `work/` and
@@ -200,7 +180,7 @@ assemble first:
 
 ```bash
 python assemble.py work/manifest.yaml -o work/guide.yaml
-python build.py work/guide.yaml --mode quick
+python build.py work/guide.yaml
 ```
 
 Write prose that carries a definition, condition, distinction or explanation;
@@ -214,9 +194,9 @@ turn a topic into an automatic function-by-function inventory. State complexity
 only where useful. Preserve an algorithm's meaningful steps and order without
 adding artificial Start/Stop bookends.
 
-`mode: full|quick` is the only content-mode setting. Old `type`/`depth` keys and
-`--type`/`--depth` flags are rejected rather than silently mapped. Migrate by
-choosing `mode`, drafting topic content for that mode, and replacing removed
+No content-mode setting is needed. Old `mode`/`type`/`depth` keys and
+`--mode`/`--type`/`--depth` flags are rejected rather than silently mapped. Migrate
+by deleting those settings, ensuring full-context coverage, and replacing removed
 question-bank/function/exam blocks with the supported primitives.
 
 ## Verify and deliver
@@ -227,8 +207,8 @@ pages, including chapter transitions, equations, tables, code and figures.
 
 - Contents links and printed page numbers reach the right topics; contents is the
   first material in the guide.
-- Full covers the requested essentials concisely; quick states an honest selection
-  and carries no false completeness or exam-likelihood claims.
+- The guide covers all supplied material within the user's explicit scope, with
+  clear explanations and no false completeness or exam-likelihood claims.
 - Figures preserve their technical meaning and have readable labels. The figure
   check reports no errors or warnings, the contact sheet was viewed, and there is
   no clipping, overflow, raw markup or missing asset.
@@ -242,5 +222,5 @@ pages, including chapter transitions, equations, tables, code and figures.
 
 Deliver the PDF from the current working directory — moved out of `work/`, with
 nothing else copied alongside it — under a descriptive filename. State material
-verification limits truthfully and keep the coverage/selection record in `work/`
+verification limits truthfully and keep the coverage record in `work/`
 for follow-up topics.
